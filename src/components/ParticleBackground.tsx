@@ -1,16 +1,39 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
-interface Ember {
+interface SmokeCloud {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  r: number;
-  ember: boolean;
-  sway: number;
-  swaySpeed: number;
+  radius: number;
+  alpha: number;
+  phase: number;
+  speed: number;
+}
+
+interface AshMote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  baseAlpha: number;
+  glow: boolean;
+  phase: number;
+  twinkle: number;
+}
+
+interface WhiteNode {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  twinkleSpeed: number;
+  phase: number;
 }
 
 export default function ParticleBackground() {
@@ -23,108 +46,192 @@ export default function ParticleBackground() {
     if (!ctx) return;
 
     let animationFrameId: number;
-    const particles: Ember[] = [];
-    const count = 70;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
 
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
+    const isMobile = width < 768;
+    const cloudCount = isMobile ? 15 : 26;
+    const moteCount = isMobile ? 45 : 85;
+    const nodeCount = isMobile ? 26 : 48;
 
-    const spawn = (p: Ember, initial = false) => {
-      p.x = Math.random() * canvas.width;
-      p.y = initial ? Math.random() * canvas.height : canvas.height + 10;
-      p.vx = (Math.random() - 0.5) * 0.3;
-      p.vy = -(0.25 + Math.random() * 0.55);
-      p.r = Math.random() * 2.1 + 0.8;
-      p.ember = Math.random() < 0.3;
-      p.sway = Math.random() * Math.PI * 2;
-      p.swaySpeed = 0.008 + Math.random() * 0.015;
-    };
+    // 1. ควันและหมอกไล่ระดับ (#4a4e54 -> #2b2e33) — เพิ่มความหนาและก้อนควันให้ฟุ้งชัดขึ้น
+    const clouds: SmokeCloud[] = Array.from({ length: cloudCount }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.4) * 0.25,
+      vy: -Math.random() * 0.18 - 0.05,
+      radius: Math.random() * 190 + 150,
+      alpha: Math.random() * 0.18 + 0.14,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.005 + 0.002,
+    }));
 
-    resize();
-    window.addEventListener('resize', resize);
-
-    for (let i = 0; i < count; i++) {
-      const p: Ember = {
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        r: 1,
-        ember: false,
-        sway: 0,
-        swaySpeed: 0,
+    // 2. ละอองฝุ่นและแสงสะท้อน (#8e9399)
+    const motes: AshMote[] = Array.from({ length: moteCount }, () => {
+      const isHighlight = Math.random() > 0.72;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.36 + 0.08,
+        vy: -Math.random() * 0.38 - 0.08,
+        radius: isHighlight ? Math.random() * 1.9 + 1.1 : Math.random() * 1.1 + 0.5,
+        baseAlpha: isHighlight ? Math.random() * 0.22 + 0.24 : Math.random() * 0.18 + 0.14,
+        glow: isHighlight,
+        phase: Math.random() * Math.PI * 2,
+        twinkle: Math.random() * 0.025 + 0.01,
       };
-      spawn(p, true);
-      particles.push(p);
-    }
+    });
 
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // 3. จุดสีขาวลอย + เส้นเชื่อมบางๆ
+    const whiteNodes: WhiteNode[] = Array.from({ length: nodeCount }, () => {
+      const isHeroDot = Math.random() > 0.7;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * (isHeroDot ? 0.6 : 0.38),
+        vy: -Math.random() * (isHeroDot ? 0.7 : 0.42) - 0.1,
+        radius: isHeroDot ? Math.random() * 2 + 1.3 : Math.random() * 1.2 + 0.6,
+        alpha: isHeroDot ? Math.random() * 0.38 + 0.35 : Math.random() * 0.28 + 0.16,
+        twinkleSpeed: Math.random() * 0.028 + 0.01,
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        p.sway += p.swaySpeed;
-        p.x += p.vx + Math.sin(p.sway) * 0.25;
-        p.y += p.vy;
+    const handleResize = () => {
+      if (!canvas) return;
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
 
-        if (p.y < -12 || p.x < -20 || p.x > canvas.width + 20) {
-          spawn(p);
-          continue;
+    window.addEventListener('resize', handleResize);
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      // เลเยอร์ 1: ควันและหมอก (#4a4e54 -> #2b2e33)
+      for (let i = 0; i < clouds.length; i++) {
+        const c = clouds[i];
+        c.phase += c.speed;
+        c.x += c.vx + Math.cos(c.phase) * 0.16;
+        c.y += c.vy + Math.sin(c.phase) * 0.08;
+
+        if (c.y < -c.radius * 1.2) {
+          c.y = height + c.radius * 0.8;
+          c.x = Math.random() * width;
         }
+        if (c.x < -c.radius * 1.2) c.x = width + c.radius * 0.8;
+        if (c.x > width + c.radius * 1.2) c.x = -c.radius * 0.8;
 
+        const currentAlpha = Math.max(0.10, c.alpha + Math.sin(c.phase * 1.4) * 0.045);
+
+        const grad = ctx.createRadialGradient(c.x, c.y, c.radius * 0.08, c.x, c.y, c.radius);
+        grad.addColorStop(0, `rgba(74, 78, 84, ${currentAlpha})`);
+        grad.addColorStop(0.58, `rgba(43, 46, 51, ${currentAlpha * 0.82})`);
+        grad.addColorStop(1, 'rgba(43, 46, 51, 0)');
+
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.ember
-          ? 'rgba(251, 146, 60, 0.55)'
-          : 'rgba(248, 113, 113, 0.4)';
+        ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
         ctx.fill();
+      }
 
-        // เส้นแสงเชื่อมบางๆ ระหว่างจุดที่อยู่ใกล้กัน
-        for (let j = i + 1; j < particles.length; j++) {
-          const p2 = particles[j];
-          const dx = p.x - p2.x;
-          const dy = p.y - p2.y;
+      // เลเยอร์ 2: ละอองฝุ่นและแสงสะท้อน (#8e9399)
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        m.phase += m.twinkle;
+        m.x += m.vx + Math.sin(m.phase) * 0.22;
+        m.y += m.vy;
+
+        if (m.y < -12) {
+          m.y = height + 12;
+          m.x = Math.random() * width;
+        } else if (m.y > height + 12) {
+          m.y = -12;
+        }
+        if (m.x < -12) m.x = width + 12;
+        if (m.x > width + 12) m.x = -12;
+
+        const alpha = Math.max(
+          0.12,
+          Math.min(0.48, m.baseAlpha + Math.sin(m.phase * 1.6) * 0.1)
+        );
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(142, 147, 153, ${alpha})`;
+        if (m.glow) {
+          ctx.shadowColor = `rgba(142, 147, 153, ${alpha * 0.85})`;
+          ctx.shadowBlur = 7;
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // เลเยอร์ 3: จุดสีขาวลอย + เส้นเชื่อมบางๆ
+      for (let i = 0; i < whiteNodes.length; i++) {
+        const p = whiteNodes[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.phase += p.twinkleSpeed;
+
+        if (p.y < -15) {
+          p.y = height + 15;
+          p.x = Math.random() * width;
+        } else if (p.y > height + 15) {
+          p.y = -15;
+        }
+        if (p.x < -15) p.x = width + 15;
+        if (p.x > width + 15) p.x = -15;
+
+        const dynamicAlpha = Math.max(
+          0.12,
+          Math.min(0.85, p.alpha + Math.sin(p.phase) * 0.18)
+        );
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${dynamicAlpha})`;
+        ctx.shadowColor = `rgba(255, 255, 255, ${dynamicAlpha * 0.75})`;
+        ctx.shadowBlur = p.radius > 1.9 ? 9 : 4;
+        ctx.fill();
+        ctx.restore();
+
+        for (let j = i + 1; j < whiteNodes.length; j++) {
+          const q = whiteNodes[j];
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
           const dist = Math.hypot(dx, dy);
 
-          if (dist < 110) {
+          if (dist < 105) {
+            const lineAlpha = (1 - dist / 105) * 0.13;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = `rgba(252, 165, 165, ${0.09 * (1 - dist / 110)})`;
-            ctx.lineWidth = 0.6;
+            ctx.lineTo(q.x, q.y);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${lineAlpha})`;
+            ctx.lineWidth = 0.7;
             ctx.stroke();
           }
         }
       }
 
-      animationFrameId = requestAnimationFrame(draw);
+      animationFrameId = requestAnimationFrame(render);
     };
 
-    draw();
+    render();
 
     return () => {
       cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', handleResize);
     };
   }, []);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-zinc-950">
-      <div className="wz-bg-grid absolute inset-0 opacity-70" />
-
-      {/* หมอก/ควันแดงเข้มจางๆ ลอยช้าๆ */}
-      <div className="wz-fog absolute -top-40 -left-40 w-[36rem] h-[36rem] rounded-full bg-red-900/25 blur-3xl" />
-      <div className="wz-fog wz-fog-b absolute top-1/4 -right-48 w-[32rem] h-[32rem] rounded-full bg-red-800/20 blur-3xl" />
-      <div className="wz-fog wz-fog-c absolute -bottom-48 left-1/4 w-[30rem] h-[30rem] rounded-full bg-orange-900/20 blur-3xl" />
-
-      {/* แสง orb */}
-      <div className="wz-orb-red absolute -top-24 -left-24 w-96 h-96 rounded-full bg-red-600/15 blur-3xl" />
-      <div className="wz-orb-amber absolute bottom-10 right-0 w-96 h-96 rounded-full bg-orange-500/15 blur-3xl" />
-      <div className="wz-orb-amber absolute top-1/3 left-1/2 -translate-x-1/2 w-[28rem] h-[28rem] rounded-full bg-red-700/10 blur-3xl" />
-
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-    </div>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+    />
   );
 }
