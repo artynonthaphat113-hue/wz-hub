@@ -379,4 +379,117 @@ export default function HomePage() {
 
       {showPromoteModal && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md p-6 relative">
+            <button
+              type="button"
+              onClick={() => setShowPromoteModal(false)}
+              className="text-zinc-400 hover:text-white absolute top-4 right-4 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-lg font-bold text-white mb-1">ลงเซิร์ฟ / ขอปักหมุด</h3>
+            <p className="text-xs text-zinc-400 mb-4">
+              กรอกข้อมูลเซิร์ฟและลิงก์รูปหน้าปกได้เลย ถ้าอยากปักหมุดอยู่บนสุดให้ทักเพจต่อหลังลงเสร็จ
+            </p>
+
+            <form onSubmit={handleAddServer} className="space-y-3.5 text-sm">
+              <div>
+                <label className="block text-zinc-300 mb-1">ชื่อเซิร์ฟเวอร์</label>
+                <input
+                  type="text"
+                  name="server-name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="เช่น WZ SIAM CLASSIC"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 mb-1">หมวดหมู่</label>
+                <select
+                  name="genre"
+                  value={genre}
+                  onChange={(e) => setGenre(e.target.value)}
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                >
+                  {GENRES.filter((g) => g !== 'ทั้งหมด').map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 mb-1">ลิงก์รูปหน้าปกเซิร์ฟ (URL)</label>
+                <input
+                  type="url"
+                  name="banner-url"
+                  value={bannerUrl}
+                  onChange={(e) => setBannerUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 mb-1">รายละเอียดสั้นๆ</label>
+                <textarea
+                  name="description"
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="จุดเด่นเซิร์ฟ แนวเล่น ของแจก..."
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-red-300 pt-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wantPin}
+                  onChange={(e) => setWantPin(e.target.checked)}
+                  className="rounded accent-red-500"
+                />
+                สนใจซื้อแพ็กเกจปักหมุดให้อยู่โซนบนสุด (กดลงเซิร์ฟแล้วไปทักเพจต่อ)
+              </label>
+
+              {formMsg && <p className="text-xs text-red-400">{formMsg}</p>}
+
+              <div className="flex items-center justify-between gap-3 pt-2">
+                <a
+                  href={MESSENGER_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-sky-400 hover:underline"
+                >
+                  ทักเพจซื้อปักหมุด →
+                </a>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPromoteModal(false)}
+                    className="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    {submitting ? 'กำลังลง...' : 'ลงเซิร์ฟเลย'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
