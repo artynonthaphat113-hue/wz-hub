@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="th" className={kanit.variable}>
-      <body className="font-sans antialiased bg-zinc-950 text-zinc-100">
+      <body className="wz-bg-charcoal-smoke font-sans antialiased text-zinc-100">
         <ParticleBackground />
         {children}
       </body>
