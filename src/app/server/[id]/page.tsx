@@ -129,7 +129,7 @@ async function ServerContent({
           initialVotes={server.votes ?? 0}
           code={server.code ?? null}
           downloadUrl={server.download_url ?? server.join_url ?? null}
-          pageUrl={server.page_url ?? server.facebook_url ?? null}
+          pageUrl={server.facebook_url ?? server.page_url ?? null}
           groupUrl={server.group_url ?? null}
         />
       </div>

@@ -8,7 +8,6 @@ import {
   KeyRound,
   Copy,
   Check,
-  Globe,
   Users,
   MessageCircle,
   ExternalLink,
@@ -197,10 +196,10 @@ export function VoteButtons({
             เพจเซิร์ฟ
           </a>
         ) : (
-          <a href={PAGE_URL} target="_blank" rel="noreferrer" className={linkBtn}>
-            <Globe className="w-4 h-4 text-sky-400" />
+          <span className={`${linkBtn} opacity-50 cursor-not-allowed`}>
+            <MessageCircle className="w-4 h-4 text-zinc-500" />
             เพจเซิร์ฟ
-          </a>
+          </span>
         )}
 
         {/* กลุ่มเซิร์ฟ */}
