@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import {
   ThumbsUp,
   Download,
@@ -13,7 +12,6 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
-const PAGE_URL = 'https://www.facebook.com/profile.php?id=61597730903886';
 const VOTE_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 ชั่วโมงต่อ 1 เซิร์ฟเวอร์ต่อเครื่อง
 
 const linkBtn =
@@ -47,29 +45,34 @@ export function VoteButtons({
   const groupStorageKey = `wzlist_joined_group_${serverId}`;
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(voteStorageKey);
-      if (saved) {
-        const timestamp = Number(saved);
-        if (Number.isFinite(timestamp) && Date.now() - timestamp < VOTE_COOLDOWN_MS) {
-          setVoted(true);
-          setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
-        } else {
-          localStorage.removeItem(voteStorageKey);
+    // defer ออกจาก effect body เพื่อเลี่ยง cascading render (react-hooks/set-state-in-effect)
+    const timer = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(voteStorageKey);
+        if (saved) {
+          const timestamp = Number(saved);
+          if (Number.isFinite(timestamp) && Date.now() - timestamp < VOTE_COOLDOWN_MS) {
+            setVoted(true);
+            setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
+          } else {
+            localStorage.removeItem(voteStorageKey);
+          }
         }
+      } catch {
+        // localStorage ไม่พร้อมใช้งาน
       }
-    } catch {
-      // localStorage ไม่พร้อมใช้งาน
-    }
 
-    try {
-      if (localStorage.getItem(groupStorageKey) === '1') {
-        setClickedGroup(true);
-        setUnlockedCode(true);
+      try {
+        if (localStorage.getItem(groupStorageKey) === '1') {
+          setClickedGroup(true);
+          setUnlockedCode(true);
+        }
+      } catch {
+        // localStorage ไม่พร้อมใช้งาน
       }
-    } catch {
-      // localStorage ไม่พร้อมใช้งาน
-    }
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [voteStorageKey, groupStorageKey]);
 
   function openGroupTab() {
@@ -122,22 +125,30 @@ export function VoteButtons({
     const nextVotes = prevVotes + 1;
     setVotes(nextVotes);
 
-    const { error } = await supabase
-      .from('servers')
-      .update({ votes: nextVotes })
-      .eq('id', serverId);
+    try {
+      const res = await fetch('/api/vote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverId }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-    if (error) {
+      if (!res.ok) {
+        setVotes(prevVotes);
+        setVoteNotice(data?.error || 'โหวตไม่สำเร็จ ลองใหม่อีกครั้ง');
+        if (res.status === 429) setVoted(true);
+      } else {
+        setVoted(true);
+        setVoteNotice('ขอบคุณที่ช่วยโหวตเซิร์ฟเวอร์นี้');
+        try {
+          localStorage.setItem(voteStorageKey, String(Date.now()));
+        } catch {
+          // localStorage ไม่พร้อมใช้งาน
+        }
+      }
+    } catch {
       setVotes(prevVotes);
       setVoteNotice('โหวตไม่สำเร็จ ลองใหม่อีกครั้ง');
-    } else {
-      setVoted(true);
-      setVoteNotice('ขอบคุณที่ช่วยโหวตเซิร์ฟเวอร์นี้');
-      try {
-        localStorage.setItem(voteStorageKey, String(Date.now()));
-      } catch {
-        // localStorage ไม่พร้อมใช้งาน
-      }
     }
 
     setSubmittingVote(false);

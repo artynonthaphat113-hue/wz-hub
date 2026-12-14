@@ -31,6 +31,10 @@ interface Server {
   votes: number;
   description: string;
   banner_url?: string | null;
+  download_url?: string | null;
+  website_url?: string | null;
+  facebook_page_url?: string | null;
+  facebook_group_url?: string | null;
 }
 
 const GENRES = ['ทั้งหมด', 'MK', 'เกราะเหล็ก', 'อาฟเตอร์ไลฟ์', 'แฟนตาซี', 'อื่นๆ'];
@@ -49,6 +53,9 @@ export default function HomePage() {
   const [genre, setGenre] = useState('MK');
   const [description, setDescription] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
+  const [pageUrl, setPageUrl] = useState('');
+  const [groupUrl, setGroupUrl] = useState('');
+  const [downloadUrl, setDownloadUrl] = useState('');
   const [wantPin, setWantPin] = useState(false);
 
   useEffect(() => {
@@ -89,27 +96,30 @@ export default function HomePage() {
     setSubmitting(true);
     setFormMsg('');
     try {
-      const { error } = await supabase.from('servers').insert([
-        {
+      const res = await fetch('/api/servers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           name: name.trim(),
           genre,
-          description: description.trim() || 'เซิร์ฟเวอร์เปิดใหม่ พร้อมเข้าเล่น',
-          banner_url: bannerUrl.trim() || null,
-          is_official: false,
-          is_pinned: false,
-          pin_order: 99,
-          is_online: true,
-          online_players: 0,
-          votes: 0,
-        },
-      ]);
+          description: description.trim(),
+          banner_url: bannerUrl.trim() || undefined,
+          facebook_page_url: pageUrl.trim() || undefined,
+          facebook_group_url: groupUrl.trim() || undefined,
+          download_url: downloadUrl.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-      if (error) {
-        setFormMsg(`ลงเซิร์ฟไม่สำเร็จ: ${error.message}`);
+      if (!res.ok) {
+        setFormMsg(data?.error || 'ลงเซิร์ฟไม่สำเร็จ ลองใหม่อีกครั้ง');
       } else {
         setName('');
         setDescription('');
         setBannerUrl('');
+        setPageUrl('');
+        setGroupUrl('');
+        setDownloadUrl('');
         setWantPin(false);
         setShowPromoteModal(false);
         await fetchServers();
@@ -433,6 +443,42 @@ export default function HomePage() {
                   placeholder="https://..."
                   className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-zinc-300 mb-1">ลิงก์เพจเซิร์ฟ</label>
+                  <input
+                    type="url"
+                    name="facebook-page-url"
+                    value={pageUrl}
+                    onChange={(e) => setPageUrl(e.target.value)}
+                    placeholder="https://facebook.com/..."
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-zinc-300 mb-1">ลิงก์กลุ่มเซิร์ฟ</label>
+                  <input
+                    type="url"
+                    name="facebook-group-url"
+                    value={groupUrl}
+                    onChange={(e) => setGroupUrl(e.target.value)}
+                    placeholder="https://facebook.com/groups/..."
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-zinc-300 mb-1">ลิงก์ดาวน์โหลด</label>
+                  <input
+                    type="url"
+                    name="download-url"
+                    value={downloadUrl}
+                    onChange={(e) => setDownloadUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
               </div>
 
               <div>

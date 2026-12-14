@@ -24,11 +24,19 @@ interface Server {
   description: string;
   banner_url?: string | null;
   code?: string | null;
-  join_url?: string | null;
   download_url?: string | null;
+  website_url?: string | null;
+  facebook_page_url?: string | null;
+  facebook_group_url?: string | null;
   page_url?: string | null;
-  facebook_url?: string | null;
   group_url?: string | null;
+}
+
+// ตัดช่องว่าง + เติม https:// ให้อัตโนมัติถ้าลิงก์ไม่มี scheme
+function normalizeUrl(value?: string | null): string | null {
+  const raw = (value ?? '').trim();
+  if (!raw) return null;
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
 }
 
 async function ServerContent({
@@ -128,9 +136,9 @@ async function ServerContent({
           serverId={server.id}
           initialVotes={server.votes ?? 0}
           code={server.code ?? null}
-          downloadUrl={server.download_url ?? server.join_url ?? null}
-          pageUrl={server.facebook_url ?? server.page_url ?? null}
-          groupUrl={server.group_url ?? null}
+          downloadUrl={normalizeUrl(server.download_url ?? server.website_url)}
+          pageUrl={normalizeUrl(server.facebook_page_url ?? server.page_url)}
+          groupUrl={normalizeUrl(server.facebook_group_url ?? server.group_url)}
         />
       </div>
     </>
