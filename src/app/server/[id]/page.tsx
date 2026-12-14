@@ -58,6 +58,20 @@ async function ServerContent({
 
   const server = data as Server;
 
+  // ดึง Gift Codes ของเซิร์ฟเวอร์นี้ (รองรับทั้งคอลัมน์ code และ code_string)
+  const { data: giftRows } = await supabase
+    .from('gift_codes')
+    .select('*')
+    .eq('server_id', server.id);
+
+  const giftCodes = (giftRows ?? [])
+    .map((row) => {
+      const r = row as { id?: string; code?: string | null; code_string?: string | null; description?: string | null };
+      const code = (r.code ?? r.code_string ?? '').trim();
+      return code ? { id: r.id ?? code, code, description: r.description ?? null } : null;
+    })
+    .filter((c): c is { id: string; code: string; description: string | null } => c !== null);
+
   return (
     <>
       {/* Banner */}
@@ -129,6 +143,7 @@ async function ServerContent({
           serverId={server.id}
           initialVotes={server.votes ?? 0}
           code={server.code ?? null}
+          giftCodes={giftCodes}
           downloadUrl={normalizeUrl(server.download_url ?? server.website_url)}
           pageUrl={normalizeUrl(server.facebook_page_url ?? server.page_url)}
           groupUrl={normalizeUrl(server.facebook_group_url ?? server.group_url)}

@@ -17,10 +17,17 @@ const VOTE_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 ชั่วโมงต่�
 const linkBtn =
   'flex items-center justify-center gap-2 border border-zinc-700/80 bg-zinc-800/70 hover:bg-zinc-800 text-zinc-200 hover:text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition hover:border-red-500/60 hover:shadow-[0_0_18px_rgba(239,68,68,0.25)]';
 
+export interface GiftCodeItem {
+  id: string;
+  code: string;
+  description?: string | null;
+}
+
 export function VoteButtons({
   serverId,
   initialVotes,
   code,
+  giftCodes = [],
   downloadUrl,
   pageUrl,
   groupUrl,
@@ -28,6 +35,7 @@ export function VoteButtons({
   serverId: string;
   initialVotes: number;
   code: string | null;
+  giftCodes?: GiftCodeItem[];
   downloadUrl: string | null;
   pageUrl: string | null;
   groupUrl: string | null;
@@ -39,7 +47,7 @@ export function VoteButtons({
   const [showCodePanel, setShowCodePanel] = useState(false);
   const [clickedGroup, setClickedGroup] = useState(false);
   const [unlockedCode, setUnlockedCode] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const voteStorageKey = `wzlist_voted_${serverId}`;
   const groupStorageKey = `wzlist_joined_group_${serverId}`;
@@ -154,12 +162,12 @@ export function VoteButtons({
     setSubmittingVote(false);
   }
 
-  async function handleCopy() {
-    if (!code) return;
+  async function handleCopy(text: string, id: string) {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
     } catch {
       // clipboard ไม่พร้อมใช้งาน
     }
@@ -277,6 +285,34 @@ export function VoteButtons({
                 </p>
               )}
             </>
+          ) : giftCodes.length > 0 ? (
+            <div className="space-y-2">
+              {giftCodes.map((g) => (
+                <div
+                  key={g.id}
+                  className="flex flex-wrap items-center justify-between gap-2 bg-zinc-950/70 border border-zinc-700 rounded-lg px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <code className="text-emerald-300 font-mono tracking-wider">{g.code}</code>
+                    {g.description && (
+                      <span className="text-[11px] text-zinc-500 ml-2">{g.description}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(g.code, g.id)}
+                    className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    {copiedId === g.id ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedId === g.id ? 'คัดลอกแล้ว' : 'คัดลอก'}
+                  </button>
+                </div>
+              ))}
+            </div>
           ) : code ? (
             <div className="flex flex-wrap items-center gap-3">
               <code className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-emerald-300 font-mono tracking-wider">
@@ -284,11 +320,15 @@ export function VoteButtons({
               </code>
               <button
                 type="button"
-                onClick={handleCopy}
+                onClick={() => handleCopy(code, 'server-code')}
                 className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer"
               >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? 'คัดลอกแล้ว' : 'คัดลอก'}
+                {copiedId === 'server-code' ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                {copiedId === 'server-code' ? 'คัดลอกแล้ว' : 'คัดลอก'}
               </button>
             </div>
           ) : (
