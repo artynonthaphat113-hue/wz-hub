@@ -12,9 +12,9 @@ import {
   Sparkles,
   MessageCircle,
   X,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import SafeImage from '@/components/SafeImage';
 
 const PAGE_URL = 'https://www.facebook.com/profile.php?id=61597730903886';
 const MESSENGER_URL = 'https://m.me/61597730903886';
@@ -252,18 +252,11 @@ export default function HomePage() {
                       className="group block bg-zinc-900/95 border border-red-500/40 hover:border-red-400 rounded-xl overflow-hidden transition shadow-lg"
                     >
                       <div className="relative h-40 w-full bg-zinc-800 overflow-hidden">
-                        {srv.banner_url ? (
-                          <img
-                            src={srv.banner_url}
-                            alt={srv.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-zinc-500 gap-1">
-                            <ImageIcon className="w-7 h-7" />
-                            <span className="text-xs">ยังไม่ได้ใส่รูปหน้าปก</span>
-                          </div>
-                        )}
+                        <SafeImage
+                          src={srv.banner_url || '/warzth_banner.jpg'}
+                          alt={srv.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        />
 
                         <div className="absolute top-3 left-3 flex items-center gap-1.5">
                           <span className="bg-red-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded flex items-center gap-1">

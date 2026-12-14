@@ -8,9 +8,9 @@ import {
   ThumbsUp,
   Pin,
   Shield,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { VoteButtons } from './vote-buttons';
+import SafeImage from '@/components/SafeImage';
 
 interface Server {
   id: string;
@@ -62,18 +62,11 @@ async function ServerContent({
     <>
       {/* Banner */}
       <div className="relative h-56 sm:h-72 w-full bg-zinc-800 rounded-2xl overflow-hidden border border-zinc-800 mb-6">
-        {server.banner_url ? (
-          <img
-            src={server.banner_url}
-            alt={server.name}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-zinc-500 gap-2">
-            <ImageIcon className="w-10 h-10" />
-            <span className="text-sm">ยังไม่ได้ใส่รูปหน้าปก</span>
-          </div>
-        )}
+        <SafeImage
+          src={server.banner_url || '/warzth_banner.jpg'}
+          alt={server.name}
+          className="w-full h-full object-cover"
+        />
 
         <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
           {server.is_pinned && (

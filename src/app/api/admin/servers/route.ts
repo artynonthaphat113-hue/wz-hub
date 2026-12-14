@@ -47,6 +47,8 @@ function cleanValue(field: string, value: unknown): unknown {
   if (URL_FIELDS.includes(field as (typeof URL_FIELDS)[number]) || field === 'banner_url') {
     const raw = typeof value === 'string' ? value.trim().slice(0, 500) : '';
     if (!raw) return null;
+    // อนุญาตลิงก์ภายในเว็บ เช่น /warzth_banner.jpg
+    if (raw.startsWith('/')) return raw;
     const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
     try {
       const u = new URL(withScheme);

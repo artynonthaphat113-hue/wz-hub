@@ -44,7 +44,8 @@ interface ServerRow {
 interface GiftCode {
   id: string;
   server_id: string;
-  code: string;
+  code?: string | null;
+  code_string?: string | null;
   description?: string | null;
   created_at?: string;
   servers?: { name: string } | null;
@@ -557,7 +558,7 @@ export default function AdminClient() {
                     className={inputCls}
                     value={serverForm[field]}
                     onChange={(e) => setServerForm({ ...serverForm, [field]: e.target.value })}
-                    placeholder="https://..."
+                    placeholder={field === 'banner_url' ? 'https://... หรือ /warzth_banner.jpg' : 'https://...'}
                   />
                 </div>
               ))}
@@ -739,7 +740,9 @@ export default function AdminClient() {
                 className="flex flex-wrap items-center justify-between gap-2 bg-zinc-800/50 border border-zinc-800 rounded-lg px-3.5 py-2.5"
               >
                 <div className="min-w-0">
-                  <code className="text-emerald-300 font-mono text-sm">{c.code}</code>
+                  <code className="text-emerald-300 font-mono text-sm">
+                    {c.code ?? c.code_string}
+                  </code>
                   <span className="text-[11px] text-zinc-500 ml-2">
                     {c.servers?.name ?? '—'}
                     {c.description ? ` · ${c.description}` : ''}
@@ -747,7 +750,7 @@ export default function AdminClient() {
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
-                    onClick={() => copyCode(c.code, c.id)}
+                    onClick={() => copyCode(c.code ?? c.code_string ?? '', c.id)}
                     className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition cursor-pointer"
                     title="คัดลอกโค้ด"
                   >
@@ -811,7 +814,11 @@ export default function AdminClient() {
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-5">
             <h3 className="text-white font-bold mb-1">ลบโค้ด?</h3>
             <p className="text-sm text-zinc-400 mb-4">
-              ลบโค้ด <code className="text-emerald-300">{deleteCodeTarget.code}</code> ใช่หรือไม่
+              ลบโค้ด{' '}
+              <code className="text-emerald-300">
+                {deleteCodeTarget.code ?? deleteCodeTarget.code_string}
+              </code>{' '}
+              ใช่หรือไม่
             </p>
             <div className="flex justify-end gap-2">
               <button

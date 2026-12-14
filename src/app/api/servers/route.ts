@@ -25,6 +25,9 @@ function cleanUrl(value: unknown): string | null | undefined {
   const raw = cleanText(value, MAX_URL);
   if (!raw) return null;
 
+  // อนุญาตลิงก์ภายในเว็บ เช่น /warzth_banner.jpg
+  if (raw.startsWith('/')) return raw;
+
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   let parsed: URL;
   try {

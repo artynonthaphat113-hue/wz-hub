@@ -49,18 +49,34 @@ export async function POST(request: Request) {
   const description =
     typeof body.description === 'string' ? body.description.trim().slice(0, 500) : '';
 
-  const rows = codeList.map((code) => ({
-    server_id: serverId,
-    code,
-    description,
-  }));
+  // ลอง insert หลาย variant — รองรับตารางที่มีคอลัมน์ code / code_string / ทั้งคู่
+  const variants: Record<string, unknown>[][] = [
+    // ทั้งสองคอลัมน์ (ค่าเดียวกัน)
+    codeList.map((code) => ({
+      server_id: serverId,
+      code,
+      code_string: code,
+      description,
+    })),
+    // มีเฉพาะ code
+    codeList.map((code) => ({ server_id: serverId, code, description })),
+    // มีเฉพาะ code_string
+    codeList.map((code) => ({ server_id: serverId, code_string: code, description })),
+  ];
 
-  const { error } = await supabaseAdmin.from('gift_codes').insert(rows);
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  let lastError: { message: string } | null = null;
+  for (const rows of variants) {
+    const { error } = await supabaseAdmin.from('gift_codes').insert(rows);
+    if (!error) {
+      return NextResponse.json({ ok: true, count: rows.length });
+    }
+    lastError = error;
   }
-  return NextResponse.json({ ok: true, count: rows.length });
+
+  return NextResponse.json(
+    { error: lastError?.message ?? 'เพิ่มโค้ดไม่สำเร็จ' },
+    { status: 500 }
+  );
 }
 
 export async function DELETE(request: Request) {
