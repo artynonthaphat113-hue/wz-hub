@@ -1,0 +1,87 @@
+import { NextResponse } from 'next/server';
+import { isAdminRequest } from '@/lib/admin-auth';
+import { supabaseAdmin } from '@/lib/supabase-admin';
+
+function unauthorized() {
+  return NextResponse.json({ error: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
+}
+
+export async function GET(request: Request) {
+  if (!isAdminRequest(request)) return unauthorized();
+
+  const { data, error } = await supabaseAdmin
+    .from('gift_codes')
+    .select('*, servers(name)')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ codes: data ?? [] });
+}
+
+// เพิ่มได้หลายโค้ดต่อรอบ: { server_id, codes: string[] หรือ string คั่นบรรทัด, description? }
+export async function POST(request: Request) {
+  if (!isAdminRequest(request)) return unauthorized();
+
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'ข้อมูลไม่ถูกต้อง' }, { status: 400 });
+  }
+
+  const serverId = typeof body.server_id === 'string' ? body.server_id : '';
+  if (!serverId) {
+    return NextResponse.json({ error: 'กรุณาเลือกเซิร์ฟเวอร์' }, { status: 400 });
+  }
+
+  const rawCodes = Array.isArray(body.codes) ? body.codes : String(body.codes ?? '');
+  const codeList = (Array.isArray(rawCodes) ? rawCodes : String(rawCodes).split(/[\n,]+/))
+    .map((c) => String(c).trim().slice(0, 100))
+    .filter(Boolean)
+    .slice(0, 50);
+
+  if (codeList.length === 0) {
+    return NextResponse.json({ error: 'กรุณากรอกโค้ดอย่างน้อย 1 รายการ' }, { status: 400 });
+  }
+
+  const description =
+    typeof body.description === 'string' ? body.description.trim().slice(0, 500) : '';
+
+  const rows = codeList.map((code) => ({
+    server_id: serverId,
+    code,
+    description,
+  }));
+
+  const { error } = await supabaseAdmin.from('gift_codes').insert(rows);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true, count: rows.length });
+}
+
+export async function DELETE(request: Request) {
+  if (!isAdminRequest(request)) return unauthorized();
+
+  let body: { id?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'ข้อมูลไม่ถูกต้อง' }, { status: 400 });
+  }
+
+  const id = typeof body.id === 'string' ? body.id : '';
+  if (!id) {
+    return NextResponse.json({ error: 'ไม่พบรหัสโค้ด' }, { status: 400 });
+  }
+
+  const { error } = await supabaseAdmin.from('gift_codes').delete().eq('id', id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true });
+}
