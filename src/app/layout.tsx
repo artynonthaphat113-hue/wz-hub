@@ -1,0 +1,31 @@
+import type { Metadata } from 'next';
+import { Kanit } from 'next/font/google';
+import ParticleBackground from '@/components/ParticleBackground';
+import './globals.css';
+
+const kanit = Kanit({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-kanit',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: 'WZLIST.TH | รวมเซิร์ฟ WarZ ไทย แจกโค้ด หาง่ายจบในที่เดียว',
+  description: 'ศูนย์รวมเซิร์ฟเวอร์ WarZ ไทย แจกโค้ด และพื้นที่ปักหมุดเซิร์ฟเวอร์',
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="th" className={kanit.variable}>
+      <body className="font-sans antialiased bg-zinc-950 text-zinc-100">
+        <ParticleBackground />
+        {children}
+      </body>
+    </html>
+  );
+}

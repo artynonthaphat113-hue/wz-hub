@@ -1,0 +1,168 @@
+import { supabase } from '@/lib/supabase';
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { Suspense } from 'react';
+import {
+  ArrowLeft,
+  Users,
+  ThumbsUp,
+  Pin,
+  Shield,
+  Image as ImageIcon,
+} from 'lucide-react';
+import { VoteButtons } from './vote-buttons';
+
+interface Server {
+  id: string;
+  name: string;
+  genre: string;
+  is_official: boolean;
+  is_pinned: boolean;
+  is_online: boolean;
+  online_players: number;
+  votes: number;
+  description: string;
+  banner_url?: string | null;
+  code?: string | null;
+  join_url?: string | null;
+  download_url?: string | null;
+  page_url?: string | null;
+  facebook_url?: string | null;
+  group_url?: string | null;
+}
+
+async function ServerContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+
+  const { data, error } = await supabase
+    .from('servers')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) {
+    notFound();
+  }
+
+  const server = data as Server;
+
+  return (
+    <>
+      {/* Banner */}
+      <div className="relative h-56 sm:h-72 w-full bg-zinc-800 rounded-2xl overflow-hidden border border-zinc-800 mb-6">
+        {server.banner_url ? (
+          <img
+            src={server.banner_url}
+            alt={server.name}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center text-zinc-500 gap-2">
+            <ImageIcon className="w-10 h-10" />
+            <span className="text-sm">ยังไม่ได้ใส่รูปหน้าปก</span>
+          </div>
+        )}
+
+        <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
+          {server.is_pinned && (
+            <span className="bg-red-500 text-white text-xs font-extrabold px-2.5 py-1 rounded flex items-center gap-1">
+              <Pin className="w-3 h-3" /> ปักหมุด
+            </span>
+          )}
+          {server.is_official && (
+            <span className="bg-blue-600 text-white text-xs font-bold px-2.5 py-1 rounded">
+              Official
+            </span>
+          )}
+          <span className="bg-zinc-950/85 text-zinc-200 text-xs px-2.5 py-1 rounded">
+            {server.genre || 'อื่นๆ'}
+          </span>
+        </div>
+
+        <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-zinc-950/85 px-3 py-1.5 rounded-full text-xs">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              server.is_online ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'
+            }`}
+          />
+          <span className={server.is_online ? 'text-emerald-400' : 'text-red-400'}>
+            {server.is_online ? 'Online' : 'Offline'}
+          </span>
+        </div>
+      </div>
+
+      {/* ข้อมูลเซิร์ฟ */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+          <div>
+            <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
+              {server.name}
+              <Shield className="w-5 h-5 text-red-500" />
+            </h1>
+            <p className="text-zinc-400 text-sm mt-1">{server.genre || 'อื่นๆ'}</p>
+          </div>
+
+          <div className="flex items-center gap-5 text-sm text-zinc-300">
+            <span className="flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-emerald-400" />
+              {(server.online_players ?? 0).toLocaleString()} คนเล่น
+            </span>
+            <span className="flex items-center gap-1.5">
+              <ThumbsUp className="w-4 h-4 text-red-400" />
+              {(server.votes ?? 0).toLocaleString()} โหวต
+            </span>
+          </div>
+        </div>
+
+        <div className="border-t border-zinc-800 pt-4 mb-6">
+          <p className="text-zinc-300 text-sm leading-relaxed whitespace-pre-line">
+            {server.description || 'ยังไม่มีรายละเอียด'}
+          </p>
+        </div>
+
+        <VoteButtons
+          serverId={server.id}
+          initialVotes={server.votes ?? 0}
+          code={server.code ?? null}
+          downloadUrl={server.download_url ?? server.join_url ?? null}
+          pageUrl={server.page_url ?? server.facebook_url ?? null}
+          groupUrl={server.group_url ?? null}
+        />
+      </div>
+    </>
+  );
+}
+
+export default function ServerDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <div className="min-h-screen text-zinc-100 relative">
+      <main className="relative z-10 max-w-4xl w-full mx-auto px-4 py-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition mb-6"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          กลับหน้าแรก
+        </Link>
+
+        <Suspense
+          fallback={
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center text-zinc-400 text-sm">
+              กำลังโหลดข้อมูลเซิร์ฟ...
+            </div>
+          }
+        >
+          <ServerContent params={params} />
+        </Suspense>
+      </main>
+    </div>
+  );
+}

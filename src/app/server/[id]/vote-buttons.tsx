@@ -1,0 +1,214 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import {
+  ThumbsUp,
+  Download,
+  KeyRound,
+  Copy,
+  Check,
+  Globe,
+  Users,
+  MessageCircle,
+} from 'lucide-react';
+
+const PAGE_URL = 'https://www.facebook.com/profile.php?id=61597730903886';
+const VOTE_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 ชั่วโมงต่อ 1 เซิร์ฟเวอร์ต่อเครื่อง
+
+const linkBtn =
+  'flex items-center justify-center gap-2 border border-zinc-700/80 bg-zinc-800/70 hover:bg-zinc-800 text-zinc-200 hover:text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition hover:border-red-500/60 hover:shadow-[0_0_18px_rgba(239,68,68,0.25)]';
+
+export function VoteButtons({
+  serverId,
+  initialVotes,
+  code,
+  downloadUrl,
+  pageUrl,
+  groupUrl,
+}: {
+  serverId: string;
+  initialVotes: number;
+  code: string | null;
+  downloadUrl: string | null;
+  pageUrl: string | null;
+  groupUrl: string | null;
+}) {
+  const [votes, setVotes] = useState(initialVotes);
+  const [voted, setVoted] = useState(false);
+  const [submittingVote, setSubmittingVote] = useState(false);
+  const [voteNotice, setVoteNotice] = useState('');
+  const [showCode, setShowCode] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const storageKey = `wzlist_voted_${serverId}`;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return;
+      const timestamp = Number(saved);
+      if (Number.isFinite(timestamp) && Date.now() - timestamp < VOTE_COOLDOWN_MS) {
+        setVoted(true);
+        setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
+      } else {
+        localStorage.removeItem(storageKey);
+      }
+    } catch {
+      // localStorage ไม่พร้อมใช้งาน
+    }
+  }, [storageKey]);
+
+  async function handleVote() {
+    if (voted || submittingVote) return;
+
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved && Date.now() - Number(saved) < VOTE_COOLDOWN_MS) {
+        setVoted(true);
+        setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
+        return;
+      }
+    } catch {
+      // ข้ามถ้าอ่าน localStorage ไม่ได้
+    }
+
+    setSubmittingVote(true);
+    setVoteNotice('');
+
+    const prevVotes = votes;
+    const nextVotes = prevVotes + 1;
+    setVotes(nextVotes);
+
+    const { error } = await supabase
+      .from('servers')
+      .update({ votes: nextVotes })
+      .eq('id', serverId);
+
+    if (error) {
+      setVotes(prevVotes);
+      setVoteNotice('โหวตไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } else {
+      setVoted(true);
+      setVoteNotice('ขอบคุณที่ช่วยโหวตเซิร์ฟเวอร์นี้');
+      try {
+        localStorage.setItem(storageKey, String(Date.now()));
+      } catch {
+        // localStorage ไม่พร้อมใช้งาน
+      }
+    }
+
+    setSubmittingVote(false);
+  }
+
+  async function handleCopy() {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard ไม่พร้อมใช้งาน
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
+        {/* โหวตเซิร์ฟนี้ */}
+        <button
+          onClick={handleVote}
+          disabled={voted || submittingVote}
+          className="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-500 disabled:bg-zinc-700 disabled:text-zinc-400 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition hover:shadow-[0_0_22px_rgba(239,68,68,0.45)] cursor-pointer"
+        >
+          <ThumbsUp className="w-4 h-4" />
+          {voted ? 'โหวตแล้ว' : submittingVote ? 'กำลังโหวต...' : 'โหวตเซิร์ฟนี้'}
+        </button>
+
+        {/* ดาวน์โหลดเกม */}
+        {downloadUrl ? (
+          <a href={downloadUrl} target="_blank" rel="noreferrer" className={linkBtn}>
+            <Download className="w-4 h-4 text-orange-400" />
+            ดาวน์โหลดเกม
+          </a>
+        ) : (
+          <span className={`${linkBtn} opacity-50 cursor-not-allowed`}>
+            <Download className="w-4 h-4 text-zinc-500" />
+            ดาวน์โหลดเกม
+          </span>
+        )}
+
+        {/* รับโค้ด */}
+        <button
+          onClick={() => setShowCode((s) => !s)}
+          className={`${linkBtn} cursor-pointer ${showCode ? 'border-red-500/60 text-white' : ''}`}
+        >
+          <KeyRound className="w-4 h-4 text-amber-400" />
+          {showCode ? 'ซ่อนโค้ด' : 'รับโค้ด'}
+        </button>
+
+        {/* เพจเซิร์ฟ */}
+        {pageUrl ? (
+          <a href={pageUrl} target="_blank" rel="noreferrer" className={linkBtn}>
+            <MessageCircle className="w-4 h-4 text-sky-400" />
+            เพจเซิร์ฟ
+          </a>
+        ) : (
+          <a href={PAGE_URL} target="_blank" rel="noreferrer" className={linkBtn}>
+            <Globe className="w-4 h-4 text-sky-400" />
+            เพจเซิร์ฟ
+          </a>
+        )}
+
+        {/* กลุ่มเซิร์ฟ */}
+        {groupUrl ? (
+          <a href={groupUrl} target="_blank" rel="noreferrer" className={linkBtn}>
+            <Users className="w-4 h-4 text-emerald-400" />
+            กลุ่มเซิร์ฟ
+          </a>
+        ) : (
+          <span className={`${linkBtn} opacity-50 cursor-not-allowed`}>
+            <Users className="w-4 h-4 text-zinc-500" />
+            กลุ่มเซิร์ฟ
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+        <span>โหวตแล้ว {votes.toLocaleString()} โหวต</span>
+        {voteNotice && <span className="text-zinc-400">{voteNotice}</span>}
+      </div>
+
+      {showCode && (
+        <div className="bg-zinc-800/80 border border-red-500/30 rounded-xl p-4 text-sm">
+          {code ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <code className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-emerald-300 font-mono tracking-wider">
+                {code}
+              </code>
+              <button
+                onClick={handleCopy}
+                className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer"
+              >
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? 'คัดลอกแล้ว' : 'คัดลอก'}
+              </button>
+            </div>
+          ) : (
+            <p className="text-zinc-400">
+              ยังไม่มีโค้ดสำหรับเซิร์ฟนี้ —{' '}
+              <a
+                href={PAGE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sky-400 hover:underline"
+              >
+                ทักเพจเพื่อขอโค้ด
+              </a>
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
