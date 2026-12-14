@@ -11,6 +11,7 @@ import {
   Globe,
   Users,
   MessageCircle,
+  ExternalLink,
 } from 'lucide-react';
 
 const PAGE_URL = 'https://www.facebook.com/profile.php?id=61597730903886';
@@ -38,32 +39,74 @@ export function VoteButtons({
   const [voted, setVoted] = useState(false);
   const [submittingVote, setSubmittingVote] = useState(false);
   const [voteNotice, setVoteNotice] = useState('');
-  const [showCode, setShowCode] = useState(false);
+  const [showCodePanel, setShowCodePanel] = useState(false);
+  const [clickedGroup, setClickedGroup] = useState(false);
+  const [unlockedCode, setUnlockedCode] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const storageKey = `wzlist_voted_${serverId}`;
+  const voteStorageKey = `wzlist_voted_${serverId}`;
+  const groupStorageKey = `wzlist_joined_group_${serverId}`;
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(storageKey);
-      if (!saved) return;
-      const timestamp = Number(saved);
-      if (Number.isFinite(timestamp) && Date.now() - timestamp < VOTE_COOLDOWN_MS) {
-        setVoted(true);
-        setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
-      } else {
-        localStorage.removeItem(storageKey);
+      const saved = localStorage.getItem(voteStorageKey);
+      if (saved) {
+        const timestamp = Number(saved);
+        if (Number.isFinite(timestamp) && Date.now() - timestamp < VOTE_COOLDOWN_MS) {
+          setVoted(true);
+          setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
+        } else {
+          localStorage.removeItem(voteStorageKey);
+        }
       }
     } catch {
       // localStorage ไม่พร้อมใช้งาน
     }
-  }, [storageKey]);
+
+    try {
+      if (localStorage.getItem(groupStorageKey) === '1') {
+        setClickedGroup(true);
+        setUnlockedCode(true);
+      }
+    } catch {
+      // localStorage ไม่พร้อมใช้งาน
+    }
+  }, [voteStorageKey, groupStorageKey]);
+
+  function openGroupTab() {
+    if (!groupUrl) return;
+    window.open(groupUrl, '_blank', 'noopener,noreferrer');
+    setClickedGroup(true);
+    setShowCodePanel(true);
+  }
+
+  function handleClaimCodeClick() {
+    if (unlockedCode) {
+      setShowCodePanel((prev) => !prev);
+      return;
+    }
+
+    setShowCodePanel(true);
+    if (groupUrl) {
+      openGroupTab();
+    }
+  }
+
+  function handleConfirmJoinedGroup() {
+    setClickedGroup(true);
+    setUnlockedCode(true);
+    try {
+      localStorage.setItem(groupStorageKey, '1');
+    } catch {
+      // localStorage ไม่พร้อมใช้งาน
+    }
+  }
 
   async function handleVote() {
     if (voted || submittingVote) return;
 
     try {
-      const saved = localStorage.getItem(storageKey);
+      const saved = localStorage.getItem(voteStorageKey);
       if (saved && Date.now() - Number(saved) < VOTE_COOLDOWN_MS) {
         setVoted(true);
         setVoteNotice('คุณโหวตเซิร์ฟเวอร์นี้ไปแล้ว (โหวตใหม่ได้ทุก 24 ชม.)');
@@ -92,7 +135,7 @@ export function VoteButtons({
       setVoted(true);
       setVoteNotice('ขอบคุณที่ช่วยโหวตเซิร์ฟเวอร์นี้');
       try {
-        localStorage.setItem(storageKey, String(Date.now()));
+        localStorage.setItem(voteStorageKey, String(Date.now()));
       } catch {
         // localStorage ไม่พร้อมใช้งาน
       }
@@ -138,13 +181,13 @@ export function VoteButtons({
           </span>
         )}
 
-        {/* รับโค้ด */}
+        {/* รับโค้ด -> เด้งเปิดกลุ่ม -> กลับมารับโค้ด */}
         <button
-          onClick={() => setShowCode((s) => !s)}
-          className={`${linkBtn} cursor-pointer ${showCode ? 'border-red-500/60 text-white' : ''}`}
+          onClick={handleClaimCodeClick}
+          className={`${linkBtn} cursor-pointer ${showCodePanel ? 'border-red-500/60 text-white' : ''}`}
         >
           <KeyRound className="w-4 h-4 text-amber-400" />
-          {showCode ? 'ซ่อนโค้ด' : 'รับโค้ด'}
+          {unlockedCode ? (showCodePanel ? 'ซ่อนโค้ด' : 'ดูโค้ด') : 'รับโค้ด'}
         </button>
 
         {/* เพจเซิร์ฟ */}
@@ -162,7 +205,16 @@ export function VoteButtons({
 
         {/* กลุ่มเซิร์ฟ */}
         {groupUrl ? (
-          <a href={groupUrl} target="_blank" rel="noreferrer" className={linkBtn}>
+          <a
+            href={groupUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              setClickedGroup(true);
+              setShowCodePanel(true);
+            }}
+            className={linkBtn}
+          >
             <Users className="w-4 h-4 text-emerald-400" />
             กลุ่มเซิร์ฟ
           </a>
@@ -179,14 +231,49 @@ export function VoteButtons({
         {voteNotice && <span className="text-zinc-400">{voteNotice}</span>}
       </div>
 
-      {showCode && (
-        <div className="bg-zinc-800/80 border border-red-500/30 rounded-xl p-4 text-sm">
-          {code ? (
+      {showCodePanel && (
+        <div className="bg-zinc-800/80 border border-red-500/30 rounded-xl p-4 text-sm space-y-3">
+          {!unlockedCode ? (
+            <>
+              {groupUrl ? (
+                <>
+                  <p className="text-zinc-200">
+                    {clickedGroup
+                      ? 'ระบบเปิดหน้ากลุ่มให้แล้ว หากยังไม่ได้กดเข้ากลุ่มให้กดเข้ากลุ่มก่อน แล้วกดปุ่มด้านล่างเพื่อกลับมารับโค้ด'
+                      : 'กดรับโค้ดเพื่อเปิดหน้ากลุ่มเซิร์ฟเวอร์ก่อน หากเข้ากลุ่มแล้วให้กดปุ่มด้านล่างเพื่อรับโค้ด'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={openGroupTab}
+                      className="inline-flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-emerald-400" />
+                      ไปที่หน้ากลุ่มเซิร์ฟ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmJoinedGroup}
+                      className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      เข้ากลุ่มแล้ว / รับโค้ด
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-zinc-400">
+                  เซิร์ฟเวอร์นี้ยังไม่ได้ตั้งค่าลิงก์กลุ่มสำหรับรับโค้ด
+                </p>
+              )}
+            </>
+          ) : code ? (
             <div className="flex flex-wrap items-center gap-3">
               <code className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-emerald-300 font-mono tracking-wider">
                 {code}
               </code>
               <button
+                type="button"
                 onClick={handleCopy}
                 className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer"
               >
@@ -196,15 +283,7 @@ export function VoteButtons({
             </div>
           ) : (
             <p className="text-zinc-400">
-              ยังไม่มีโค้ดสำหรับเซิร์ฟนี้ —{' '}
-              <a
-                href={PAGE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sky-400 hover:underline"
-              >
-                ทักเพจเพื่อขอโค้ด
-              </a>
+              ยืนยันการเข้ากลุ่มแล้ว แต่เซิร์ฟเวอร์นี้ยังไม่มีโค้ดแจกในระบบตอนนี้
             </p>
           )}
         </div>
