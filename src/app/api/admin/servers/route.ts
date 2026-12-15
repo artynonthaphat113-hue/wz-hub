@@ -8,7 +8,10 @@ const TEXT_LIMITS: Record<string, number> = {
   description: 1000,
   ip_address: 50,
   guide_text: 2000,
+  country: 50,
 };
+
+const FILE_STATUSES = new Set(['pending', 'checked']);
 
 const URL_FIELDS = [
   'banner_url',
@@ -30,6 +33,7 @@ const ALL_FIELDS = new Set<string>([
   'code',
   'online_players',
   'request_ref',
+  'file_status',
 ]);
 
 function unauthorized() {
@@ -59,6 +63,11 @@ function cleanValue(field: string, value: unknown): unknown {
     } catch {
       return null;
     }
+  }
+
+  // file_status รับเฉพาะค่าใน whitelist
+  if (field === 'file_status') {
+    return FILE_STATUSES.has(String(value)) ? String(value) : 'pending';
   }
 
   // online_players เป็น text — รับเฉพาะตัวเลข จุลภาค จุด และเครื่องหมาย +

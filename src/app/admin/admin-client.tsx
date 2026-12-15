@@ -36,6 +36,8 @@ interface ServerRow {
   votes: number;
   is_verified?: boolean;
   request_ref?: string | null;
+  country?: string | null;
+  file_status?: string | null;
   banner_url?: string | null;
   code?: string | null;
   download_url?: string | null;
@@ -85,6 +87,8 @@ const emptyServerForm = {
   is_official: false,
   show_players: true,
   is_verified: true,
+  country: '',
+  file_status: 'pending',
   online_players: '',
   votes: 0,
   banner_url: '',
@@ -152,6 +156,7 @@ export default function AdminClient() {
   });
   const [upcomingBusy, setUpcomingBusy] = useState(false);
   const [upcomingSaved, setUpcomingSaved] = useState(false);
+  const [bannerPreviewError, setBannerPreviewError] = useState(false);
 
   const checkSession = useCallback(async () => {
     const { ok, data } = await api('/api/admin/session');
@@ -296,6 +301,8 @@ export default function AdminClient() {
       is_official: s.is_official ?? false,
       show_players: s.show_players ?? true,
       is_verified: s.is_verified ?? true,
+      country: s.country ?? '',
+      file_status: s.file_status === 'checked' ? 'checked' : 'pending',
       online_players: s.online_players == null ? '' : String(s.online_players),
       votes: s.votes ?? 0,
       banner_url: s.banner_url ?? '',
@@ -743,6 +750,31 @@ export default function AdminClient() {
                 />
               </div>
               <div>
+                <label className={labelCls}>ประเทศ/โซน (เว้นว่าง = ไทย)</label>
+                <input
+                  className={inputCls}
+                  value={serverForm.country}
+                  onChange={(e) => setServerForm({ ...serverForm, country: e.target.value })}
+                  placeholder="เช่น เวียดนาม, ลาว"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>สถานะตรวจสอบไฟล์</label>
+                <select
+                  className={inputCls}
+                  value={serverForm.file_status}
+                  onChange={(e) =>
+                    setServerForm({
+                      ...serverForm,
+                      file_status: e.target.value === 'checked' ? 'checked' : 'pending',
+                    })
+                  }
+                >
+                  <option value="pending">รอตรวจสอบ</option>
+                  <option value="checked">ตรวจสอบไฟล์แล้ว</option>
+                </select>
+              </div>
+              <div>
                 <label className={labelCls}>ลำดับปักหมุด</label>
                 <input
                   type="number"
@@ -834,7 +866,10 @@ export default function AdminClient() {
                   <input
                     className={`${inputCls} flex-1 min-w-48`}
                     value={serverForm.banner_url}
-                    onChange={(e) => setServerForm({ ...serverForm, banner_url: e.target.value })}
+                    onChange={(e) => {
+                      setServerForm({ ...serverForm, banner_url: e.target.value });
+                      setBannerPreviewError(false);
+                    }}
                     placeholder="https://... หรือ /warzth_banner.jpg"
                   />
                   <label className={`shrink-0 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 ${uploadingBanner ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
@@ -853,17 +888,33 @@ export default function AdminClient() {
                   </label>
                 </div>
                 {serverForm.banner_url && (
-                  <div className="mt-2 flex items-center gap-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={serverForm.banner_url}
-                      alt="banner preview"
-                      className="h-14 w-28 object-cover rounded-lg border border-zinc-700 bg-zinc-800"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                    <span className="text-[11px] text-zinc-500">ตัวอย่างรูป — รองรับ .jpg .png .webp (≤5MB)</span>
+                  <div className="mt-2">
+                    {bannerPreviewError ? (
+                      <div className="flex flex-wrap items-center gap-2 bg-red-950/40 border border-red-500/40 rounded-lg px-3 py-2">
+                        <span className="text-[11px] text-red-300">
+                          โหลดรูปตัวอย่างไม่สำเร็จ — ตรวจลิงก์ต้นทางหรืออัปโหลดรูปใหม่แทน
+                        </span>
+                        <a
+                          href={serverForm.banner_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-bold text-sky-400 hover:text-sky-300 underline underline-offset-2"
+                        >
+                          เปิดลิงก์รูปต้นทาง ↗
+                        </a>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={serverForm.banner_url}
+                          alt="banner preview"
+                          className="h-14 w-28 object-cover rounded-lg border border-zinc-700 bg-zinc-800"
+                          onError={() => setBannerPreviewError(true)}
+                        />
+                        <span className="text-[11px] text-zinc-500">ตัวอย่างรูป — รองรับ .jpg .png .webp (≤5MB)</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -929,9 +980,27 @@ export default function AdminClient() {
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-zinc-500">
-                        {s.genre || 'อื่นๆ'} · ลำดับ {s.pin_order}
-                        {s.request_ref ? ` · ${s.request_ref}` : ''}
+                      <div className="text-[11px] text-zinc-500 flex flex-wrap items-center gap-1.5">
+                        <span>
+                          {s.genre || 'อื่นๆ'} · ลำดับ {s.pin_order}
+                          {s.request_ref ? ` · ${s.request_ref}` : ''}
+                        </span>
+                        {s.country &&
+                          s.country.trim() &&
+                          !['ไทย', 'th', 'thailand'].includes(s.country.trim().toLowerCase()) && (
+                            <span className="bg-sky-500/15 text-sky-400 border border-sky-500/40 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                              {s.country.trim()}
+                            </span>
+                          )}
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            s.file_status === 'checked'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-amber-500/15 text-amber-400'
+                          }`}
+                        >
+                          {s.file_status === 'checked' ? 'ตรวจไฟล์แล้ว' : 'รอตรวจสอบ'}
+                        </span>
                       </div>
                     </td>
                     <td className="py-2.5 pr-3">

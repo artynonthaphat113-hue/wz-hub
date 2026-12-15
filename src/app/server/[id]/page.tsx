@@ -9,6 +9,7 @@ import {
   Pin,
   Shield,
   ShieldCheck,
+  Globe,
 } from 'lucide-react';
 import { VoteButtons } from './vote-buttons';
 import { ReportButton } from './report-button';
@@ -26,6 +27,8 @@ interface Server {
   show_players?: boolean;
   votes: number;
   is_verified?: boolean;
+  country?: string | null;
+  file_status?: string | null;
   description: string;
   banner_url?: string | null;
   code?: string | null;
@@ -167,6 +170,20 @@ async function ServerContent({
           <span className="bg-zinc-950/85 text-zinc-200 text-xs px-2.5 py-1 rounded">
             {server.genre || 'อื่นๆ'}
           </span>
+          {server.country && server.country.trim() && !['ไทย', 'th', 'thailand'].includes(server.country.trim().toLowerCase()) && (
+            <span className="bg-sky-500 text-zinc-950 text-xs font-bold px-2.5 py-1 rounded flex items-center gap-1">
+              <Globe className="w-3 h-3" /> {server.country.trim()}
+            </span>
+          )}
+          {server.file_status === 'checked' ? (
+            <span className="bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 rounded">
+              ตรวจไฟล์แล้ว
+            </span>
+          ) : (
+            <span className="bg-amber-500 text-zinc-950 text-xs font-bold px-2.5 py-1 rounded">
+              รอตรวจสอบ
+            </span>
+          )}
         </div>
 
         <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-zinc-950/85 px-3 py-1.5 rounded-full text-xs">

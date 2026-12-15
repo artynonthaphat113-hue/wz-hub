@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Eye,
   Gift,
+  Globe,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SafeImage from '@/components/SafeImage';
@@ -38,6 +39,8 @@ interface Server {
   is_verified?: boolean;
   request_ref?: string | null;
   created_at?: string | null;
+  country?: string | null;
+  file_status?: string | null;
   banner_url?: string | null;
   download_url?: string | null;
   website_url?: string | null;
@@ -62,6 +65,16 @@ function isNewServer(createdAt?: string | null): boolean {
   return Number.isFinite(t) && Date.now() - t < NEW_WINDOW_MS && Date.now() - t >= 0;
 }
 
+// เซิร์ฟต่างประเทศ = มี country และไม่ใช่ค่าไทย
+const THAI_COUNTRY_VALUES = new Set(['', 'ไทย', 'th', 'thailand', 'country']);
+function isForeignServer(country?: string | null): boolean {
+  const c = (country ?? '').trim().toLowerCase();
+  return c !== '' && !THAI_COUNTRY_VALUES.has(c);
+}
+function foreignLabel(country?: string | null): string {
+  return (country ?? '').trim() || 'ต่างประเทศ';
+}
+
 // แสดงจำนวนผู้เล่นเฉพาะเมื่อเปิด show_players และค่าไม่ว่าง/ไม่ใช่ "0"
 function hasVisiblePlayers(srv: { show_players?: boolean; online_players?: string | number | null }) {
   if (srv.show_players === false) return false;
@@ -79,6 +92,7 @@ export default function HomePage() {
   const [giftCounts, setGiftCounts] = useState<Record<string, number>>({});
   const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
   const [showNewOnly, setShowNewOnly] = useState(false);
+  const [foreignOnly, setForeignOnly] = useState(false);
   const [teaserOpen, setTeaserOpen] = useState(false);
   const [teaserMinimized, setTeaserMinimized] = useState(false);
 
@@ -92,6 +106,7 @@ export default function HomePage() {
   const [pageUrl, setPageUrl] = useState('');
   const [groupUrl, setGroupUrl] = useState('');
   const [downloadUrl, setDownloadUrl] = useState('');
+  const [country, setCountry] = useState('');
   const [submitResult, setSubmitResult] = useState<{ name: string; genre: string; requestRef: string } | null>(null);
   const [copiedMsg, setCopiedMsg] = useState(false);
 
@@ -206,6 +221,7 @@ export default function HomePage() {
           facebook_page_url: pageUrl.trim() || undefined,
           facebook_group_url: groupUrl.trim() || undefined,
           download_url: downloadUrl.trim() || undefined,
+          country: country.trim() || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -219,6 +235,7 @@ export default function HomePage() {
         setPageUrl('');
         setGroupUrl('');
         setDownloadUrl('');
+        setCountry('');
         setCopiedMsg(false);
         setSubmitResult({
           name: name.trim(),
@@ -244,7 +261,8 @@ export default function HomePage() {
     }
     const matchName = (srv.name ?? '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchNew = !showNewOnly || isNewServer(srv.created_at);
-    return matchGenre && matchName && matchNew;
+    const matchForeign = !foreignOnly || isForeignServer(srv.country);
+    return matchGenre && matchName && matchNew && matchForeign;
   });
 
   const pinnedServers = filteredServers.filter((s) => Boolean(s.is_pinned));
@@ -344,6 +362,17 @@ export default function HomePage() {
           >
             <Sparkles className="w-3.5 h-3.5" /> ใหม่
           </button>
+          <button
+            type="button"
+            onClick={() => setForeignOnly((v) => !v)}
+            className={`px-4 py-2 rounded-full text-sm font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              foreignOnly
+                ? 'bg-sky-500 text-zinc-950 shadow-lg shadow-sky-500/25'
+                : 'bg-zinc-900/90 text-sky-400 hover:bg-zinc-800 border border-sky-500/40'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" /> ต่างประเทศ
+          </button>
         </div>
 
         {/* สถิติรวมทั้งเว็บ */}
@@ -437,6 +466,20 @@ export default function HomePage() {
                               NEW
                             </span>
                           )}
+                          {isForeignServer(srv.country) && (
+                            <span className="bg-sky-500 text-zinc-950 text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
+                              <Globe className="w-3 h-3" /> {foreignLabel(srv.country)}
+                            </span>
+                          )}
+                          {srv.file_status === 'checked' ? (
+                            <span className="bg-emerald-600/90 text-white text-[11px] font-bold px-2 py-0.5 rounded">
+                              ตรวจไฟล์แล้ว
+                            </span>
+                          ) : (
+                            <span className="bg-amber-500/90 text-zinc-950 text-[11px] font-bold px-2 py-0.5 rounded">
+                              รอตรวจสอบ
+                            </span>
+                          )}
                           <span className="bg-zinc-950/85 text-zinc-200 text-xs px-2 py-0.5 rounded">
                             {srv.genre || 'อื่นๆ'}
                           </span>
@@ -521,6 +564,20 @@ export default function HomePage() {
                             {isNewServer(srv.created_at) && (
                               <span className="bg-emerald-500 text-zinc-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
                                 NEW
+                              </span>
+                            )}
+                            {isForeignServer(srv.country) && (
+                              <span className="bg-sky-500/90 text-zinc-950 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                                <Globe className="w-2.5 h-2.5" /> {foreignLabel(srv.country)}
+                              </span>
+                            )}
+                            {srv.file_status === 'checked' ? (
+                              <span className="bg-emerald-600/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                ตรวจไฟล์แล้ว
+                              </span>
+                            ) : (
+                              <span className="bg-amber-500/80 text-zinc-950 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                รอตรวจสอบ
                               </span>
                             )}
                             {(giftCounts[srv.id] ?? 0) > 0 && (
@@ -839,6 +896,18 @@ export default function HomePage() {
                     className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 mb-1">ประเทศ/โซนเซิร์ฟเวอร์ (เว้นว่าง = ไทย)</label>
+                <input
+                  type="text"
+                  name="country"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="เช่น เวียดนาม, ลาว, พม่า"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                />
               </div>
 
               <div>

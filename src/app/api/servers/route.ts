@@ -67,6 +67,8 @@ export async function POST(request: Request) {
 
     const genre = cleanText(body.genre, MAX_GENRE) || 'อื่นๆ';
     const description = cleanText(body.description, MAX_DESCRIPTION);
+    // ประเทศ/โซน — ค่าว่าง = เซิร์ฟไทย
+    const country = cleanText(body.country, 50) || null;
 
     const urls: Record<string, string | null> = {};
     try {
@@ -94,6 +96,8 @@ export async function POST(request: Request) {
         is_official: false,
         is_pinned: false,
         is_verified: false,
+        file_status: 'pending',
+        country,
         request_ref: requestRef,
         pin_order: 99,
         is_online: true,
