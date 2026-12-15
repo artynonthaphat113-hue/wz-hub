@@ -79,7 +79,8 @@ export default function HomePage() {
   const [giftCounts, setGiftCounts] = useState<Record<string, number>>({});
   const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
   const [showNewOnly, setShowNewOnly] = useState(false);
-  const [teaserDismissed, setTeaserDismissed] = useState(false);
+  const [teaserOpen, setTeaserOpen] = useState(false);
+  const [teaserMinimized, setTeaserMinimized] = useState(false);
 
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -165,6 +166,18 @@ export default function HomePage() {
         if (r.key) settings[r.key] = r.value ?? '';
       }
       setSiteSettings(settings);
+
+      // เด้งหน้าต่างแจ้งเตือนทุกครั้งที่โหลดหน้า (ไม่เก็บสถานะปิดข้าม session)
+      const en = ['1', 'true'].includes(String(settings.upcoming_enabled ?? '').toLowerCase());
+      const cnt = parseInt(settings.upcoming_count ?? '', 10) || 0;
+      const hasGenres = String(settings.upcoming_genres ?? '')
+        .split(',')
+        .some((g) => g.trim());
+      const hasMsg = String(settings.upcoming_message ?? '').trim() !== '';
+      if (en && (cnt > 0 || hasGenres || hasMsg)) {
+        setTeaserOpen(true);
+        setTeaserMinimized(false);
+      }
     } catch (err) {
       setServers([]);
       setFetchError(
@@ -247,8 +260,9 @@ export default function HomePage() {
     .map((g) => g.trim())
     .filter(Boolean);
   const upcomingMessage = (siteSettings.upcoming_message ?? '').trim();
-  const showTeaser =
-    upcomingEnabled && !teaserDismissed && (upcomingCount > 0 || upcomingGenres.length > 0 || upcomingMessage !== '');
+  // teaserEnabled = แอดมินเปิดไว้และมีเนื้อหาให้แสดง
+  const teaserEnabled =
+    upcomingEnabled && (upcomingCount > 0 || upcomingGenres.length > 0 || upcomingMessage !== '');
 
   return (
     <div className="min-h-screen text-zinc-100 flex flex-col relative z-10">
@@ -360,50 +374,6 @@ export default function HomePage() {
             เพื่อปกป้องคอมพิวเตอร์ของคุณเท่านั้น
           </p>
         </div>
-
-        {/* Teaser: เซิร์ฟใหม่กำลังจะลง */}
-        {showTeaser && (
-          <div className="mb-8 relative bg-gradient-to-r from-amber-950/60 via-zinc-900/80 to-amber-950/60 border border-amber-500/40 rounded-xl px-4 py-3.5 flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-bold text-amber-300">
-                เซิร์ฟใหม่กำลังจะลง! 🚀
-              </div>
-              <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
-                {upcomingMessage ||
-                  'เตรียมตัวพบกับเซิร์ฟเวอร์ WarZ ใหม่ล่าสุดจาก WZLIST.TH เร็วๆ นี้'}
-                {upcomingCount > 0 && (
-                  <span className="text-amber-200 font-semibold">
-                    {' '}— มี {upcomingCount} เซิร์ฟเวอร์กำลังจะเปิดให้เล่น
-                  </span>
-                )}
-              </p>
-              {upcomingGenres.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {upcomingGenres.map((g) => (
-                    <span
-                      key={g}
-                      className="bg-amber-500/15 border border-amber-500/40 text-amber-200 text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                    >
-                      {g}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <p className="text-[11px] text-zinc-500 mt-2">
-                ติดตามข่าวสารและรอการอัปเดตได้ที่เพจ WZLIST.TH
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setTeaserDismissed(true)}
-              className="text-zinc-500 hover:text-white shrink-0 cursor-pointer"
-              title="ปิดกล่องแจ้งเตือน"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
 
         {fetchError && (
           <div className="mb-6 bg-red-950/60 border border-red-500/50 text-red-200 rounded-xl p-4 text-sm flex items-center justify-between gap-4">
@@ -608,6 +578,101 @@ export default function HomePage() {
           </div>
         </div>
       </footer>
+
+      {/* Teaser modal: เด้งทุกครั้งที่เข้า/รีเฟรชหน้า (ไม่เก็บสถานะปิด) */}
+      {teaserEnabled && teaserOpen && (
+        <div
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => {
+            setTeaserOpen(false);
+            setTeaserMinimized(true);
+          }}
+        >
+          <div
+            className="bg-gradient-to-br from-zinc-900 to-amber-950/40 border border-amber-500/50 rounded-2xl w-full max-w-sm p-6 relative shadow-2xl shadow-amber-500/10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setTeaserOpen(false);
+                setTeaserMinimized(true);
+              }}
+              className="text-zinc-500 hover:text-white absolute top-4 right-4 cursor-pointer"
+              title="ปิด"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 mb-3">
+              <div className="bg-amber-500 p-2 rounded-lg">
+                <Sparkles className="w-5 h-5 text-zinc-950" />
+              </div>
+              <h3 className="text-lg font-extrabold text-amber-300">
+                เซิร์ฟใหม่กำลังจะลง!
+              </h3>
+            </div>
+
+            <p className="text-sm text-zinc-200 leading-relaxed">
+              {upcomingMessage ||
+                'เตรียมตัวพบกับเซิร์ฟเวอร์ WarZ ใหม่ล่าสุดจาก WZLIST.TH เร็วๆ นี้'}
+            </p>
+
+            {upcomingCount > 0 && (
+              <div className="mt-3 bg-amber-500/10 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm">
+                <span className="text-amber-200 font-bold">{upcomingCount}</span>
+                <span className="text-zinc-300"> เซิร์ฟเวอร์กำลังจะเปิดให้เล่น</span>
+              </div>
+            )}
+
+            {upcomingGenres.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {upcomingGenres.map((g) => (
+                  <span
+                    key={g}
+                    className="bg-amber-500/15 border border-amber-500/40 text-amber-200 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  >
+                    {g}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <p className="text-[11px] text-zinc-500 mt-4">
+              ติดตามข่าวสารและรอการอัปเดตได้ที่เพจ WZLIST.TH
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTeaserOpen(false);
+                setTeaserMinimized(true);
+              }}
+              className="mt-4 w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-bold py-2.5 rounded-xl transition cursor-pointer"
+            >
+              รับทราบ
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* กล่องย่อมุมซ้าย — คลิกเพื่อเปิดหน้าต่างแจ้งเตือนอีกครั้ง */}
+      {teaserEnabled && !teaserOpen && teaserMinimized && (
+        <button
+          type="button"
+          onClick={() => {
+            setTeaserOpen(true);
+            setTeaserMinimized(false);
+          }}
+          className="fixed bottom-4 left-4 z-40 flex items-center gap-2 bg-zinc-900/95 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3.5 py-2.5 shadow-lg shadow-amber-500/10 transition cursor-pointer max-w-[240px]"
+        >
+          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+          <span className="text-xs text-amber-200 font-semibold text-left leading-tight">
+            เซิร์ฟใหม่กำลังจะลง!
+            {upcomingCount > 0 ? ` (${upcomingCount} เซิร์ฟ)` : ''}
+          </span>
+        </button>
+      )}
 
       {showPromoteModal && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
