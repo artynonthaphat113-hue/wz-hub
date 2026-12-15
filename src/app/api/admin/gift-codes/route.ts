@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/admin-auth';
+import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 function unauthorized() {
@@ -7,7 +7,7 @@ function unauthorized() {
 }
 
 export async function GET(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   const { data, error } = await supabaseAdmin
     .from('gift_codes')
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 
 // เพิ่มได้หลายโค้ดต่อรอบ: { server_id, codes: string[] หรือ string คั่นบรรทัด, description? }
 export async function POST(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   let body: Record<string, unknown>;
   try {
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   let body: { id?: unknown };
   try {

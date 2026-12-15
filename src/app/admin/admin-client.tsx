@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Flame,
   Shield,
@@ -107,17 +107,8 @@ const inputCls =
   'w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500';
 const labelCls = 'block text-zinc-400 text-xs mb-1';
 
-async function api(path: string, options?: RequestInit) {
-  const res = await fetch(path, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
-}
-
 export default function AdminClient() {
-  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [authed, setAuthed] = useState(false);
   const [secret, setSecret] = useState('');
   const [showSecret, setShowSecret] = useState(false);
   const [loginMsg, setLoginMsg] = useState('');
@@ -170,9 +161,19 @@ export default function AdminClient() {
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [checkResults, setCheckResults] = useState<Record<string, string>>({});
 
-  const checkSession = useCallback(async () => {
-    const { ok, data } = await api('/api/admin/session');
-    setAuthed(Boolean(ok && data.ok));
+  // Key เก็บเฉพาะในหน่วยความจำของหน้านี้ — ไม่เขียนลง localStorage/cookie
+  // ทุก API call ส่ง x-admin-key ไปให้เซิร์ฟเวอร์ตรวจ ADMIN_SECRET ทุกครั้ง
+  const adminKeyRef = useRef('');
+  const api = useCallback(async (path: string, options?: RequestInit) => {
+    const res = await fetch(path, {
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-key': adminKeyRef.current,
+      },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -208,13 +209,7 @@ export default function AdminClient() {
       setViewsInput(String(stRes.data?.pageViews ?? 0));
     }
     setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    // defer ออกจาก effect body เพื่อเลี่ยง cascading render
-    const t = setTimeout(() => void checkSession(), 0);
-    return () => clearTimeout(t);
-  }, [checkSession]);
+  }, [api]);
 
   useEffect(() => {
     if (!authed) return;
@@ -232,6 +227,7 @@ export default function AdminClient() {
     });
     setLoggingIn(false);
     if (ok && data.ok) {
+      adminKeyRef.current = secret;
       setAuthed(true);
       setSecret('');
     } else {
@@ -241,6 +237,7 @@ export default function AdminClient() {
 
   async function handleLogout() {
     await api('/api/admin/logout', { method: 'POST' });
+    adminKeyRef.current = '';
     setAuthed(false);
     setServers([]);
     setCodes([]);
@@ -287,7 +284,11 @@ export default function AdminClient() {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { 'x-admin-key': adminKeyRef.current },
+        body: fd,
+      });
       const data = await res.json().catch(() => ({}));
       if (res.ok && typeof data.url === 'string') {
         setServerForm((f) => ({ ...f, banner_url: data.url }));
@@ -531,14 +532,6 @@ export default function AdminClient() {
   }
 
   /* ---------- Login ---------- */
-  if (authed === null) {
-    return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-        <div className="text-zinc-500 text-sm">กำลังตรวจสอบสิทธิ์...</div>
-      </div>
-    );
-  }
-
   if (!authed) {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">

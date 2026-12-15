@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/admin-auth';
+import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 export async function GET(request: Request) {
-  if (!isAdminRequest(request)) {
+  if (!isAdminKeyRequest(request)) {
     return NextResponse.json({ error: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
   }
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 
 // ลบรายงานที่ตรวจสอบแล้ว
 export async function DELETE(request: Request) {
-  if (!isAdminRequest(request)) {
+  if (!isAdminKeyRequest(request)) {
     return NextResponse.json({ error: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
   }
 

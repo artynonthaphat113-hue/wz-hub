@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createHash } from 'crypto';
-import { isAdminRequest } from '@/lib/admin-auth';
+import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 const CHECKED_URL_FIELDS = [
@@ -111,7 +111,7 @@ async function virusTotalCheck(url: string): Promise<string | null> {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminRequest(request)) {
+  if (!isAdminKeyRequest(request)) {
     return NextResponse.json({ error: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
   }
 

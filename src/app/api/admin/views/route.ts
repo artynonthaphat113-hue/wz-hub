@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/admin-auth';
+import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 // ตั้งค่าตัวเลข page_views ใหม่ทั้งก้อน (ปรับฐานเริ่มต้น)
 export async function POST(request: Request) {
-  if (!isAdminRequest(request)) {
+  if (!isAdminKeyRequest(request)) {
     return NextResponse.json({ error: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
   }
 

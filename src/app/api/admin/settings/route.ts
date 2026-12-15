@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/admin-auth';
+import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 const ALLOWED_KEYS = new Set([
@@ -18,7 +18,7 @@ function unauthorized() {
 
 // GET — ดึง settings ทั้งหมด (สำหรับฟอร์มแอดมิน)
 export async function GET(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   const { data, error } = await supabaseAdmin.from('site_settings').select('key, value');
   if (error) {
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
 // POST — บันทึก settings แบบ key-value { upcoming_enabled: '1', ... }
 export async function POST(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   let body: Record<string, unknown>;
   try {

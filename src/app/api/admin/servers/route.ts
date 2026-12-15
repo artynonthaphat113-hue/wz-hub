@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/admin-auth';
+import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 const TEXT_LIMITS: Record<string, number> = {
@@ -91,7 +91,7 @@ function pickFields(body: Record<string, unknown>): Record<string, unknown> {
 }
 
 export async function GET(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   const { data, error } = await supabaseAdmin
     .from('servers')
@@ -107,7 +107,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   let body: Record<string, unknown>;
   try {
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   let body: Record<string, unknown>;
   try {
@@ -162,7 +162,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!isAdminRequest(request)) return unauthorized();
+  if (!isAdminKeyRequest(request)) return unauthorized();
 
   let body: { id?: unknown };
   try {
