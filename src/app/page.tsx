@@ -1155,6 +1155,14 @@ function RowCard({ srv, giftCount }: { srv: Server; giftCount: number }) {
               <Gift className="w-3 h-3" /> {giftCount} โค้ด
             </span>
           )}
+          <span
+            className={`flex items-center gap-1 font-semibold ${
+              srv.file_status === 'checked' ? 'text-emerald-400' : 'text-amber-400'
+            }`}
+          >
+            <ShieldCheck className="w-3 h-3" />
+            {srv.file_status === 'checked' ? 'ตรวจแล้ว' : 'รอตรวจ'}
+          </span>
         </div>
       </div>
     </Link>
