@@ -18,6 +18,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Flag,
 } from 'lucide-react';
 
 interface ServerRow {
@@ -51,6 +52,15 @@ interface GiftCode {
   code_string?: string | null;
   description?: string | null;
   claim_count?: number | null;
+  created_at?: string;
+  servers?: { name: string } | null;
+}
+
+interface ServerReport {
+  id: string;
+  server_id: string;
+  reason: string;
+  detail?: string | null;
   created_at?: string;
   servers?: { name: string } | null;
 }
@@ -108,6 +118,7 @@ export default function AdminClient() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [servers, setServers] = useState<ServerRow[]>([]);
   const [codes, setCodes] = useState<GiftCode[]>([]);
+  const [reports, setReports] = useState<ServerReport[]>([]);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -140,13 +151,15 @@ export default function AdminClient() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [sRes, gRes, stRes] = await Promise.all([
+    const [sRes, gRes, stRes, rRes] = await Promise.all([
       api('/api/admin/servers'),
       api('/api/admin/gift-codes'),
       api('/api/admin/stats'),
+      api('/api/admin/reports'),
     ]);
     if (sRes.ok) setServers(sRes.data.servers ?? []);
     if (gRes.ok) setCodes(gRes.data.codes ?? []);
+    if (rRes.ok) setReports(rRes.data.reports ?? []);
     if (stRes.ok) {
       setStats(stRes.data);
       setViewsInput(String(stRes.data?.pageViews ?? 0));
@@ -383,6 +396,14 @@ export default function AdminClient() {
     } else {
       setMsg(data?.error || 'บันทึกไม่สำเร็จ');
     }
+  }
+
+  async function deleteReport(id: string) {
+    const { ok } = await api('/api/admin/reports', {
+      method: 'DELETE',
+      body: JSON.stringify({ id }),
+    });
+    if (ok) setReports((prev) => prev.filter((r) => r.id !== id));
   }
 
   async function confirmDeleteCode() {
@@ -1057,6 +1078,58 @@ export default function AdminClient() {
             {codes.length > 0 && groupedCodes.length === 0 && (
               <div className="text-center text-zinc-500 text-sm py-6">
                 ไม่พบโค้ดที่ตรงกับเงื่อนไขการค้นหา/กรอง
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ===== Reports ===== */}
+        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Flag className="w-4 h-4 text-red-400" /> รายงานปัญหาเซิร์ฟเวอร์
+              {reports.length > 0 && (
+                <span className="bg-red-500/15 text-red-400 border border-red-500/40 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                  {reports.length}
+                </span>
+              )}
+            </h2>
+          </div>
+
+          <div className="space-y-2">
+            {reports.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-start justify-between gap-2 bg-zinc-800/50 border border-zinc-800 rounded-lg px-3.5 py-2.5"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-white text-sm">
+                      {r.servers?.name ?? 'ไม่ทราบเซิร์ฟเวอร์'}
+                    </span>
+                    <span className="bg-red-500/15 text-red-400 border border-red-500/40 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                      {r.reason}
+                    </span>
+                  </div>
+                  {r.detail && (
+                    <p className="text-xs text-zinc-400 mt-1 whitespace-pre-line">{r.detail}</p>
+                  )}
+                  <p className="text-[11px] text-zinc-500 mt-1">
+                    {r.created_at ? new Date(r.created_at).toLocaleString('th-TH') : ''}
+                  </p>
+                </div>
+                <button
+                  onClick={() => deleteReport(r.id)}
+                  className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg transition cursor-pointer shrink-0"
+                  title="ลบรายงาน (ตรวจสอบแล้ว)"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+            {reports.length === 0 && (
+              <div className="text-center text-zinc-500 text-sm py-6">
+                ยังไม่มีรายงานปัญหา
               </div>
             )}
           </div>

@@ -15,6 +15,7 @@ import {
   Server as ServerIcon,
   ShieldCheck,
   Eye,
+  Gift,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SafeImage from '@/components/SafeImage';
@@ -66,6 +67,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const [pageViews, setPageViews] = useState<number | null>(null);
+  const [giftCounts, setGiftCounts] = useState<Record<string, number>>({});
 
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -131,6 +133,15 @@ export default function HomePage() {
         const rows = Array.isArray(data) ? data : [];
         setServers(rows.filter((s) => s.is_verified !== false));
       }
+
+      // นับจำนวน gift code ต่อเซิร์ฟเวอร์เพื่อแสดงป้าย "มีโค้ดแจก"
+      const { data: giftRows } = await supabase.from('gift_codes').select('server_id');
+      const counts: Record<string, number> = {};
+      for (const row of giftRows ?? []) {
+        const sid = (row as { server_id?: string }).server_id;
+        if (sid) counts[sid] = (counts[sid] ?? 0) + 1;
+      }
+      setGiftCounts(counts);
     } catch (err) {
       setServers([]);
       setFetchError(
@@ -364,6 +375,11 @@ export default function HomePage() {
                           <span className="bg-zinc-950/85 text-zinc-200 text-xs px-2 py-0.5 rounded">
                             {srv.genre || 'อื่นๆ'}
                           </span>
+                          {(giftCounts[srv.id] ?? 0) > 0 && (
+                            <span className="bg-emerald-600 text-white text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
+                              <Gift className="w-3 h-3" /> มีโค้ดแจก ({giftCounts[srv.id]})
+                            </span>
+                          )}
                         </div>
 
                         <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-zinc-950/85 px-2.5 py-1 rounded-full text-xs">
@@ -435,6 +451,11 @@ export default function HomePage() {
                             <span className="bg-zinc-800 text-zinc-300 text-xs px-2 py-0.5 rounded">
                               {srv.genre || 'อื่นๆ'}
                             </span>
+                            {(giftCounts[srv.id] ?? 0) > 0 && (
+                              <span className="bg-emerald-600/90 text-white text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
+                                <Gift className="w-3 h-3" /> มีโค้ดแจก ({giftCounts[srv.id]})
+                              </span>
+                            )}
                           </div>
                           <p className="text-zinc-400 text-xs mt-1 line-clamp-1">{srv.description}</p>
                         </div>

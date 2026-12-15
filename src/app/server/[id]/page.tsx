@@ -11,7 +11,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { VoteButtons } from './vote-buttons';
+import { ReportButton } from './report-button';
 import SafeImage from '@/components/SafeImage';
+import type { Metadata } from 'next';
 
 interface Server {
   id: string;
@@ -47,6 +49,60 @@ function hasVisiblePlayers(srv: { show_players?: boolean; online_players?: strin
   if (srv.show_players === false) return false;
   const v = String(srv.online_players ?? '').trim();
   return v !== '' && v !== '0';
+}
+
+function siteBase() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return 'https://wzlist.th';
+}
+
+function absoluteUrl(url?: string | null): string {
+  const raw = (url ?? '').trim();
+  if (!raw) return `${siteBase()}/warzth_banner.jpg`;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `${siteBase()}${raw.startsWith('/') ? raw : `/${raw}`}`;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { data } = await supabase
+    .from('servers')
+    .select('name, description, banner_url, is_verified')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!data || (data as { is_verified?: boolean }).is_verified === false) {
+    return { title: 'ไม่พบเซิร์ฟเวอร์ | WZLIST.TH' };
+  }
+
+  const server = data as { name: string; description?: string | null; banner_url?: string | null };
+  const title = `${server.name} | WZLIST.TH`;
+  const description =
+    (server.description ?? '').trim().slice(0, 160) ||
+    `ดูรายละเอียด รับโค้ด และโหวตเซิร์ฟเวอร์ ${server.name} บน WZLIST.TH`;
+  const image = absoluteUrl(server.banner_url || '/warzth_banner.jpg');
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      images: [{ url: image }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [image],
+    },
+  };
 }
 
 async function ServerContent({
@@ -165,6 +221,10 @@ async function ServerContent({
           pageUrl={normalizeUrl(server.facebook_page_url ?? server.page_url)}
           groupUrl={normalizeUrl(server.facebook_group_url ?? server.group_url)}
         />
+
+        <div className="mt-3">
+          <ReportButton serverId={server.id} />
+        </div>
       </div>
 
       {/* จุดยืนด้านความปลอดภัย */}
