@@ -757,7 +757,7 @@ export default function AdminClient() {
               onChange={(e) => setMaintenance({ ...maintenance, enabled: e.target.checked })}
               className="accent-red-500"
             />
-            ปิดเว็บชั่วคราว — ผู้ใช้งานเห็นหน้า &quot;กำลังอัปเดต&quot; (หน้า /admin ยังใช้ได้ปกติ)
+            ปิดเว็บชั่วคราว — ผู้ใช้งานเห็นหน้า &quot;กำลังอัปเดต&quot; (หน้าแอดมินยังใช้ได้ปกติ)
           </label>
 
           <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer w-fit">
@@ -769,7 +769,7 @@ export default function AdminClient() {
               }
               className="accent-sky-500"
             />
-            แอดมินดูหน้าเว็บได้ขณะปิดอัปเดต (ต้องล็อกอิน /admin ก่อน)
+            แอดมินดูหน้าเว็บได้ขณะปิดอัปเดต (ต้องล็อกอินหน้านี้ก่อน)
           </label>
 
           <div>
