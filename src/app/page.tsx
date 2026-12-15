@@ -44,6 +44,13 @@ interface Server {
 }
 
 const GENRES = ['ทั้งหมด', 'MK', 'เกราะเหล็ก', 'อาฟเตอร์ไลฟ์', 'แฟนตาซี', 'อื่นๆ'];
+// หมวดหลัก — แท็บ "อื่นๆ" จะแสดงทุกเซิร์ฟ์ที่ genre ไม่ตรงกับหมวดเหล่านี้
+const MAIN_GENRES = GENRES.filter((g) => g !== 'ทั้งหมด' && g !== 'อื่นๆ');
+
+function normGenre(g?: string | null) {
+  return (g ?? '').trim().toLowerCase();
+}
+const MAIN_GENRES_NORM = MAIN_GENRES.map(normGenre);
 
 // แสดงจำนวนผู้เล่นเฉพาะเมื่อเปิด show_players และค่าไม่ว่าง/ไม่ใช่ "0"
 function hasVisiblePlayers(srv: { show_players?: boolean; online_players?: string | number | null }) {
@@ -180,7 +187,14 @@ export default function HomePage() {
   }
 
   const filteredServers = servers.filter((srv) => {
-    const matchGenre = selectedGenre === 'ทั้งหมด' || srv.genre === selectedGenre;
+    const g = normGenre(srv.genre);
+    let matchGenre = true;
+    if (selectedGenre === 'อื่นๆ') {
+      // แสดงทุก genre ที่ไม่ใช่หมวดหลัก (รวม "อื่นๆ", "ลุกหมอบไว", "เซิร์ฟแท้", ค่าว่าง ฯลฯ)
+      matchGenre = !MAIN_GENRES_NORM.includes(g);
+    } else if (selectedGenre !== 'ทั้งหมด') {
+      matchGenre = g === normGenre(selectedGenre);
+    }
     const matchName = (srv.name ?? '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchGenre && matchName;
   });
