@@ -550,13 +550,13 @@ export default function AdminClient() {
           </div>
 
           <div>
-            <label className={labelCls}>รหัสแอดมิน</label>
+            <label className={labelCls}>Key</label>
             <div className="relative">
               <input
                 type={showSecret ? 'text' : 'password'}
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Key"
                 autoFocus
                 className={`${inputCls} pr-10`}
               />

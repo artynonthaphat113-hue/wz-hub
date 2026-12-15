@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (!verifySecret(body.secret)) {
     // หน่วงเวลานิดหน่อยเพื่อชะลอการเดารหัส (brute-force)
     await new Promise((r) => setTimeout(r, 600));
-    return NextResponse.json({ error: 'รหัสไม่ถูกต้อง' }, { status: 401 });
+    return NextResponse.json({ error: 'Key ไม่ถูกต้อง' }, { status: 401 });
   }
 
   const token = sessionToken();
