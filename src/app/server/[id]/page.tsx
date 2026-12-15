@@ -19,7 +19,8 @@ interface Server {
   is_official: boolean;
   is_pinned: boolean;
   is_online: boolean;
-  online_players: number;
+  online_players?: string | number | null;
+  show_players?: boolean;
   votes: number;
   description: string;
   banner_url?: string | null;
@@ -37,6 +38,13 @@ function normalizeUrl(value?: string | null): string | null {
   const raw = (value ?? '').trim();
   if (!raw) return null;
   return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+// แสดงจำนวนผู้เล่นเฉพาะเมื่อเปิด show_players และค่าไม่ว่าง/ไม่ใช่ "0"
+function hasVisiblePlayers(srv: { show_players?: boolean; online_players?: string | number | null }) {
+  if (srv.show_players === false) return false;
+  const v = String(srv.online_players ?? '').trim();
+  return v !== '' && v !== '0';
 }
 
 async function ServerContent({
@@ -122,10 +130,12 @@ async function ServerContent({
           </div>
 
           <div className="flex items-center gap-5 text-sm text-zinc-300">
-            <span className="flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-emerald-400" />
-              {(server.online_players ?? 0).toLocaleString()} คนเล่น
-            </span>
+            {hasVisiblePlayers(server) && (
+              <span className="flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-emerald-400" />
+                {String(server.online_players)} คนเล่น
+              </span>
+            )}
             <span className="flex items-center gap-1.5">
               <ThumbsUp className="w-4 h-4 text-red-400" />
               {(server.votes ?? 0).toLocaleString()} โหวต

@@ -12,6 +12,7 @@ import {
   Sparkles,
   MessageCircle,
   X,
+  Server as ServerIcon,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SafeImage from '@/components/SafeImage';
@@ -27,7 +28,8 @@ interface Server {
   is_pinned: boolean;
   pin_order: number;
   is_online: boolean;
-  online_players: number;
+  online_players?: string | number | null;
+  show_players?: boolean;
   votes: number;
   description: string;
   banner_url?: string | null;
@@ -38,6 +40,13 @@ interface Server {
 }
 
 const GENRES = ['ทั้งหมด', 'MK', 'เกราะเหล็ก', 'อาฟเตอร์ไลฟ์', 'แฟนตาซี', 'อื่นๆ'];
+
+// แสดงจำนวนผู้เล่นเฉพาะเมื่อเปิด show_players และค่าไม่ว่าง/ไม่ใช่ "0"
+function hasVisiblePlayers(srv: { show_players?: boolean; online_players?: string | number | null }) {
+  if (srv.show_players === false) return false;
+  const v = String(srv.online_players ?? '').trim();
+  return v !== '' && v !== '0';
+}
 
 export default function HomePage() {
   const [servers, setServers] = useState<Server[]>([]);
@@ -139,6 +148,8 @@ export default function HomePage() {
 
   const pinnedServers = filteredServers.filter((s) => Boolean(s.is_pinned));
   const regularServers = filteredServers.filter((s) => !s.is_pinned);
+  // ยอดโหวตรวมทั้งเว็บ คำนวณจาก votes จริงทุกเซิร์ฟเวอร์ในฐานข้อมูล
+  const totalVotes = servers.reduce((sum, s) => sum + (Number(s.votes) || 0), 0);
 
   return (
     <div className="min-h-screen text-zinc-100 flex flex-col relative z-10">
@@ -208,6 +219,18 @@ export default function HomePage() {
               {item}
             </button>
           ))}
+        </div>
+
+        {/* สถิติรวมทั้งเว็บ */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mb-6 text-xs text-zinc-400">
+          <span className="flex items-center gap-1.5">
+            <ThumbsUp className="w-3.5 h-3.5 text-red-400" />
+            ยอดโหวตรวมทั้งเว็บ <span className="text-white font-bold">{totalVotes.toLocaleString()}</span> โหวต
+          </span>
+          <span className="flex items-center gap-1.5">
+            <ServerIcon className="w-3.5 h-3.5 text-zinc-400" />
+            เซิร์ฟเวอร์ทั้งหมด <span className="text-white font-bold">{servers.length}</span> เซิร์ฟ
+          </span>
         </div>
 
         {fetchError && (
@@ -289,10 +312,12 @@ export default function HomePage() {
                         <p className="text-zinc-400 text-sm mt-1 line-clamp-2">{srv.description}</p>
                         <div className="flex items-center justify-between mt-4 pt-3 border-t border-zinc-800 text-xs text-zinc-400">
                           <div className="flex items-center gap-4">
-                            <span className="flex items-center gap-1 text-zinc-300">
-                              <Users className="w-3.5 h-3.5 text-emerald-400" />
-                              {(srv.online_players ?? 0).toLocaleString()} คนเล่น
-                            </span>
+                            {hasVisiblePlayers(srv) && (
+                              <span className="flex items-center gap-1 text-zinc-300">
+                                <Users className="w-3.5 h-3.5 text-emerald-400" />
+                                {String(srv.online_players)} คนเล่น
+                              </span>
+                            )}
                             <span className="flex items-center gap-1 text-zinc-300">
                               <ThumbsUp className="w-3.5 h-3.5 text-red-400" />
                               {(srv.votes ?? 0).toLocaleString()} โหวต
@@ -345,10 +370,12 @@ export default function HomePage() {
                       </div>
 
                       <div className="flex items-center gap-5 text-xs shrink-0">
-                        <span className="flex items-center gap-1 text-zinc-300">
-                          <Users className="w-3.5 h-3.5 text-emerald-400" />
-                          {(srv.online_players ?? 0).toLocaleString()}
-                        </span>
+                        {hasVisiblePlayers(srv) && (
+                          <span className="flex items-center gap-1 text-zinc-300">
+                            <Users className="w-3.5 h-3.5 text-emerald-400" />
+                            {String(srv.online_players)}
+                          </span>
+                        )}
                         <span className="flex items-center gap-1 text-zinc-300">
                           <ThumbsUp className="w-3.5 h-3.5 text-red-400" />
                           {(srv.votes ?? 0).toLocaleString()}

@@ -29,7 +29,8 @@ interface ServerRow {
   is_pinned: boolean;
   pin_order: number;
   is_online: boolean;
-  online_players: number;
+  online_players?: string | number | null;
+  show_players?: boolean;
   votes: number;
   banner_url?: string | null;
   code?: string | null;
@@ -67,6 +68,9 @@ const emptyServerForm = {
   is_pinned: false,
   pin_order: 99,
   is_official: false,
+  show_players: true,
+  online_players: '',
+  votes: 0,
   banner_url: '',
   download_url: '',
   website_url: '',
@@ -201,6 +205,9 @@ export default function AdminClient() {
       is_pinned: s.is_pinned ?? false,
       pin_order: s.pin_order ?? 99,
       is_official: s.is_official ?? false,
+      show_players: s.show_players ?? true,
+      online_players: s.online_players == null ? '' : String(s.online_players),
+      votes: s.votes ?? 0,
       banner_url: s.banner_url ?? '',
       download_url: s.download_url ?? '',
       website_url: s.website_url ?? '',
@@ -506,6 +513,26 @@ export default function AdminClient() {
                   }
                 />
               </div>
+              <div>
+                <label className={labelCls}>จำนวนผู้เล่นออนไลน์ (เช่น 500+, 1,200)</label>
+                <input
+                  className={inputCls}
+                  value={serverForm.online_players}
+                  onChange={(e) => setServerForm({ ...serverForm, online_players: e.target.value })}
+                  placeholder="500+"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนโหวต (votes)</label>
+                <input
+                  type="number"
+                  className={inputCls}
+                  value={serverForm.votes}
+                  onChange={(e) =>
+                    setServerForm({ ...serverForm, votes: Number(e.target.value) || 0 })
+                  }
+                />
+              </div>
               <div className="sm:col-span-2">
                 <label className={labelCls}>รายละเอียด</label>
                 <input
@@ -533,7 +560,7 @@ export default function AdminClient() {
                   />
                   ปักหมุด
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer col-span-2">
+                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={serverForm.is_official}
@@ -541,6 +568,15 @@ export default function AdminClient() {
                     className="accent-blue-500"
                   />
                   Official
+                </label>
+                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={serverForm.show_players}
+                    onChange={(e) => setServerForm({ ...serverForm, show_players: e.target.checked })}
+                    className="accent-emerald-500"
+                  />
+                  แสดงจำนวนผู้เล่นบนหน้าเว็บ
                 </label>
               </div>
               {(
@@ -616,8 +652,25 @@ export default function AdminClient() {
                         {s.is_online ? 'Online' : 'Offline'}
                       </button>
                     </td>
-                    <td className="py-2.5 pr-3 text-right text-zinc-300">
-                      {(s.online_players ?? 0).toLocaleString()}
+                    <td className="py-2.5 pr-3 text-right">
+                      <button
+                        onClick={() =>
+                          quickPatch(s.id, { show_players: !(s.show_players ?? true) })
+                        }
+                        className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded cursor-pointer transition ${
+                          s.show_players === false
+                            ? 'bg-zinc-800 text-zinc-500 line-through'
+                            : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
+                        }`}
+                        title="คลิกเพื่อเปิด/ปิดการแสดงจำนวนผู้เล่น"
+                      >
+                        {s.show_players === false ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                        {String(s.online_players ?? '0')}
+                      </button>
                     </td>
                     <td className="py-2.5 pr-3 text-right text-zinc-300">
                       {(s.votes ?? 0).toLocaleString()}

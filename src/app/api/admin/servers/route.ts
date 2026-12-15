@@ -20,14 +20,15 @@ const URL_FIELDS = [
   'group_url',
 ] as const;
 
-const BOOL_FIELDS = ['is_official', 'is_pinned', 'is_online'] as const;
-const NUM_FIELDS = ['pin_order', 'port', 'online_players', 'votes'] as const;
+const BOOL_FIELDS = ['is_official', 'is_pinned', 'is_online', 'show_players'] as const;
+const NUM_FIELDS = ['pin_order', 'port', 'votes'] as const;
 const ALL_FIELDS = new Set<string>([
   ...Object.keys(TEXT_LIMITS),
   ...URL_FIELDS,
   ...BOOL_FIELDS,
   ...NUM_FIELDS,
   'code',
+  'online_players',
 ]);
 
 function unauthorized() {
@@ -57,6 +58,14 @@ function cleanValue(field: string, value: unknown): unknown {
     } catch {
       return null;
     }
+  }
+
+  // online_players เป็น text — รับเฉพาะตัวเลข จุลภาค จุด และเครื่องหมาย +
+  if (field === 'online_players') {
+    const raw = typeof value === 'string' || typeof value === 'number'
+      ? String(value).trim().slice(0, 50)
+      : '';
+    return raw.replace(/[^\d,.\s+]/g, '');
   }
 
   const max = TEXT_LIMITS[field] ?? (field === 'code' ? 100 : 200);

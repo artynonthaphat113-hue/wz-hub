@@ -91,7 +91,7 @@ export async function POST(request: Request) {
         is_pinned: false,
         pin_order: 99,
         is_online: true,
-        online_players: 0,
+        online_players: '0',
         votes: 0,
         ...urls,
       },
