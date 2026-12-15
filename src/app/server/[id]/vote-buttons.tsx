@@ -10,6 +10,7 @@ import {
   Users,
   MessageCircle,
   ExternalLink,
+  Globe,
 } from 'lucide-react';
 
 const VOTE_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 ชั่วโมงต่อ 1 เซิร์ฟเวอร์ต่อเครื่อง
@@ -31,6 +32,7 @@ export function VoteButtons({
   downloadUrl,
   pageUrl,
   groupUrl,
+  websiteUrl,
 }: {
   serverId: string;
   initialVotes: number;
@@ -39,6 +41,7 @@ export function VoteButtons({
   downloadUrl: string | null;
   pageUrl: string | null;
   groupUrl: string | null;
+  websiteUrl?: string | null;
 }) {
   const [votes, setVotes] = useState(initialVotes);
   const [voted, setVoted] = useState(false);
@@ -187,7 +190,7 @@ export function VoteButtons({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
         {/* โหวตเซิร์ฟนี้ */}
         <button
           onClick={handleVote}
@@ -253,6 +256,14 @@ export function VoteButtons({
             <Users className="w-4 h-4 text-zinc-500" />
             กลุ่มเซิร์ฟ
           </span>
+        )}
+
+        {/* เว็บไซต์เซิร์ฟเวอร์ — แสดงเฉพาะเมื่อมีลิงก์ */}
+        {websiteUrl && (
+          <a href={websiteUrl} target="_blank" rel="noreferrer" className={linkBtn}>
+            <Globe className="w-4 h-4 text-violet-400" />
+            เว็บไซต์
+          </a>
         )}
       </div>
 

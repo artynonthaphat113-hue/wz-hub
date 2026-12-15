@@ -217,9 +217,10 @@ async function ServerContent({
           initialVotes={server.votes ?? 0}
           code={server.code ?? null}
           giftCodes={giftCodes}
-          downloadUrl={normalizeUrl(server.download_url ?? server.website_url)}
+          downloadUrl={normalizeUrl(server.download_url)}
           pageUrl={normalizeUrl(server.facebook_page_url ?? server.page_url)}
           groupUrl={normalizeUrl(server.facebook_group_url ?? server.group_url)}
+          websiteUrl={normalizeUrl(server.website_url)}
         />
 
         <div className="mt-3">
