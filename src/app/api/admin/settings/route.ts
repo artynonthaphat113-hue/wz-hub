@@ -7,6 +7,8 @@ const ALLOWED_KEYS = new Set([
   'upcoming_count',
   'upcoming_genres',
   'upcoming_message',
+  'maintenance_enabled',
+  'maintenance_message',
 ]);
 
 function unauthorized() {
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
   for (const [key, raw] of Object.entries(body)) {
     if (!ALLOWED_KEYS.has(key)) continue;
     let value = '';
-    if (key === 'upcoming_enabled') {
+    if (key === 'upcoming_enabled' || key === 'maintenance_enabled') {
       value = raw === true || raw === '1' || raw === 'true' || raw === 1 ? '1' : '0';
     } else if (key === 'upcoming_count') {
       const n = Math.max(0, Math.min(99, Math.trunc(Number(raw)) || 0));

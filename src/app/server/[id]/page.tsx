@@ -29,6 +29,7 @@ interface Server {
   is_verified?: boolean;
   country?: string | null;
   file_status?: string | null;
+  link_status?: string | null;
   description: string;
   banner_url?: string | null;
   code?: string | null;
@@ -132,6 +133,29 @@ async function ServerContent({
     notFound();
   }
 
+  // Maintenance mode — ถ้าแอดมินเปิดอยู่ แสดงหน้าแจ้งปิดปรับปรุงแทน
+  const { data: settingRows } = await supabase
+    .from('site_settings')
+    .select('key, value')
+    .in('key', ['maintenance_enabled', 'maintenance_message']);
+  const settingsMap: Record<string, string> = {};
+  for (const row of settingRows ?? []) {
+    const r = row as { key?: string; value?: string };
+    if (r.key) settingsMap[r.key] = r.value ?? '';
+  }
+  if (['1', 'true'].includes(String(settingsMap.maintenance_enabled ?? '').toLowerCase())) {
+    return (
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-10 text-center space-y-3">
+        <Shield className="w-10 h-10 text-red-500 mx-auto" />
+        <h1 className="text-xl font-extrabold text-white">ระบบกำลังอัปเดต</h1>
+        <p className="text-sm text-zinc-400">
+          {settingsMap.maintenance_message?.trim() ||
+            'ขออภัยในความไม่สะดวก ขณะนี้ WZLIST.TH กำลังอยู่ระหว่างการอัปเดตระบบ กรุณากลับมาใหม่ในอีกสักครู่ครับ'}
+        </p>
+      </div>
+    );
+  }
+
   // ดึง Gift Codes ของเซิร์ฟเวอร์นี้ (รองรับทั้งคอลัมน์ code และ code_string)
   const { data: giftRows } = await supabase
     .from('gift_codes')
@@ -182,6 +206,16 @@ async function ServerContent({
           ) : (
             <span className="bg-amber-500 text-zinc-950 text-xs font-bold px-2.5 py-1 rounded">
               รอตรวจสอบ
+            </span>
+          )}
+          {server.link_status === 'warn' && (
+            <span className="bg-amber-600 text-white text-xs font-bold px-2.5 py-1 rounded">
+              ลิงก์มีปัญหาเล็กน้อย
+            </span>
+          )}
+          {server.link_status === 'fail' && (
+            <span className="bg-red-600 text-white text-xs font-bold px-2.5 py-1 rounded">
+              ลิงก์หลักใช้งานไม่ได้
             </span>
           )}
         </div>

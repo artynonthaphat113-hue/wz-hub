@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Flame,
@@ -17,6 +17,9 @@ import {
   Eye,
   Gift,
   Globe,
+  Wrench,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SafeImage from '@/components/SafeImage';
@@ -95,6 +98,11 @@ export default function HomePage() {
   const [foreignOnly, setForeignOnly] = useState(false);
   const [teaserOpen, setTeaserOpen] = useState(false);
   const [teaserMinimized, setTeaserMinimized] = useState(false);
+  const [maintenance, setMaintenance] = useState<{ on: boolean; message: string }>({
+    on: false,
+    message: '',
+  });
+  const [viewMode, setViewMode] = useState<'list' | 'rows'>('list');
 
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -182,6 +190,19 @@ export default function HomePage() {
       }
       setSiteSettings(settings);
 
+      // Maintenance mode — ถ้าแอดมินเปิดอยู่ ให้แสดงหน้าแจ้งปิดปรับปรุงแทนทั้งเว็บ
+      const maintOn = ['1', 'true'].includes(
+        String(settings.maintenance_enabled ?? '').toLowerCase()
+      );
+      setMaintenance({
+        on: maintOn,
+        message: String(settings.maintenance_message ?? '').trim(),
+      });
+      if (maintOn) {
+        setLoading(false);
+        return;
+      }
+
       // เด้งหน้าต่างแจ้งเตือนทุกครั้งที่โหลดหน้า (ไม่เก็บสถานะปิดข้าม session)
       const en = ['1', 'true'].includes(String(settings.upcoming_enabled ?? '').toLowerCase());
       const cnt = parseInt(settings.upcoming_count ?? '', 10) || 0;
@@ -267,6 +288,26 @@ export default function HomePage() {
 
   const pinnedServers = filteredServers.filter((s) => Boolean(s.is_pinned));
   const regularServers = filteredServers.filter((s) => !s.is_pinned);
+
+  // มุมมองแนวนอนแยกหมวดสไตล์ Netflix — จัดกลุ่มจากข้อมูลจริงที่มีอยู่
+  const netflixRows = useMemo(() => {
+    const rows: { title: string; items: Server[] }[] = [];
+    const fresh = filteredServers.filter((s) => isNewServer(s.created_at));
+    const foreign = filteredServers.filter((s) => isForeignServer(s.country));
+
+    if (pinnedServers.length > 0) rows.push({ title: 'เซิร์ฟเวอร์ปักหมุด', items: pinnedServers });
+    if (fresh.length > 0) rows.push({ title: 'เซิร์ฟใหม่ล่าสุด', items: fresh });
+    for (const g of MAIN_GENRES) {
+      const items = filteredServers.filter((s) => normGenre(s.genre) === normGenre(g));
+      if (items.length > 0) rows.push({ title: g, items });
+    }
+    const others = filteredServers.filter(
+      (s) => !MAIN_GENRES_NORM.includes(normGenre(s.genre))
+    );
+    if (others.length > 0) rows.push({ title: 'อื่นๆ', items: others });
+    if (foreign.length > 0) rows.push({ title: 'เซิร์ฟเวอร์ต่างประเทศ', items: foreign });
+    return rows;
+  }, [filteredServers, pinnedServers]);
   // ยอดโหวตรวมทั้งเว็บ คำนวณจาก votes จริงทุกเซิร์ฟเวอร์ในฐานข้อมูล
   const totalVotes = servers.reduce((sum, s) => sum + (Number(s.votes) || 0), 0);
 
@@ -281,6 +322,32 @@ export default function HomePage() {
   // teaserEnabled = แอดมินเปิดไว้และมีเนื้อหาให้แสดง
   const teaserEnabled =
     upcomingEnabled && (upcomingCount > 0 || upcomingGenres.length > 0 || upcomingMessage !== '');
+
+  // Maintenance mode — ผู้ใช้งานทั่วไปเห็นหน้าแจ้งปิดปรับปรุง (หน้า /admin แยก route ใช้ได้ปกติ)
+  if (maintenance.on) {
+    return (
+      <div className="min-h-screen text-zinc-100 flex items-center justify-center relative z-10 px-4">
+        <div className="bg-zinc-900/95 border border-zinc-800 rounded-2xl max-w-md w-full p-8 text-center space-y-4">
+          <div className="bg-red-600 p-3 rounded-2xl w-fit mx-auto">
+            <Wrench className="w-8 h-8 text-white" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-white">ระบบกำลังอัปเดต</h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            {maintenance.message ||
+              'ขออภัยในความไม่สะดวก ขณะนี้ WZLIST.TH กำลังอยู่ระหว่างการอัปเดตระบบ กรุณากลับมาใหม่ในอีกสักครู่ครับ'}
+          </p>
+          <a
+            href={PAGE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300 font-semibold"
+          >
+            <MessageCircle className="w-4 h-4" /> ติดตามข่าวสารที่เพจ WZLIST.TH
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen text-zinc-100 flex flex-col relative z-10">
@@ -373,6 +440,15 @@ export default function HomePage() {
           >
             <Globe className="w-3.5 h-3.5" /> ต่างประเทศ
           </button>
+          <select
+            value={viewMode}
+            onChange={(e) => setViewMode(e.target.value === 'rows' ? 'rows' : 'list')}
+            className="ml-auto bg-zinc-900/90 border border-zinc-800 text-zinc-300 text-xs font-semibold px-3 py-2 rounded-full focus:outline-none focus:border-red-500 cursor-pointer"
+            title="เลือกมุมมอง"
+          >
+            <option value="list">มุมมองปกติ</option>
+            <option value="rows">เรียงแนวนอน (Netflix)</option>
+          </select>
         </div>
 
         {/* สถิติรวมทั้งเว็บ */}
@@ -419,6 +495,22 @@ export default function HomePage() {
 
         {loading ? (
           <div className="text-center py-20 text-zinc-400">กำลังดึงรายชื่อเซิร์ฟ...</div>
+        ) : viewMode === 'rows' ? (
+          netflixRows.length === 0 ? (
+            <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-8 text-center text-zinc-400 text-sm">
+              ยังไม่มีเซิร์ฟเวอร์ที่ตรงกับตัวกรอง
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {netflixRows.map((row) => (
+                <ScrollRow key={row.title} title={row.title}>
+                  {row.items.map((srv) => (
+                    <RowCard key={srv.id} srv={srv} giftCount={giftCounts[srv.id] ?? 0} />
+                  ))}
+                </ScrollRow>
+              ))}
+            </div>
+          )
         ) : (
           <div className="space-y-10">
             {pinnedServers.length > 0 && (
@@ -953,5 +1045,104 @@ export default function HomePage() {
         </div>
       )}
     </div>
+  );
+}
+
+// ---------- Netflix-style row components ----------
+
+function ScrollRow({ title, children }: { title: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scroll = (dir: number) =>
+    ref.current?.scrollBy({ left: dir * 620, behavior: 'smooth' });
+
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-base font-bold text-white flex items-center gap-2">
+          <Pin className="w-4 h-4 text-red-500" /> {title}
+        </h2>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => scroll(-1)}
+            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer"
+            title="เลื่อนซ้าย"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => scroll(1)}
+            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer"
+            title="เลื่อนขวา"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+      <div
+        ref={ref}
+        className="flex gap-3 overflow-x-auto pb-2"
+        style={{ scrollbarWidth: 'thin' }}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function RowCard({ srv, giftCount }: { srv: Server; giftCount: number }) {
+  return (
+    <Link
+      href={`/server/${srv.id}`}
+      className="group block w-60 shrink-0 bg-zinc-900/95 border border-zinc-800 hover:border-red-500/60 rounded-xl overflow-hidden transition"
+    >
+      <div className="relative h-32 w-full bg-zinc-800 overflow-hidden">
+        <SafeImage
+          src={srv.banner_url || '/warzth_banner.jpg'}
+          alt={srv.name}
+          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+        />
+        <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1">
+          {isNewServer(srv.created_at) && (
+            <span className="bg-emerald-500 text-zinc-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+              NEW
+            </span>
+          )}
+          {isForeignServer(srv.country) && (
+            <span className="bg-sky-500 text-zinc-950 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5">
+              <Globe className="w-2.5 h-2.5" /> {foreignLabel(srv.country)}
+            </span>
+          )}
+        </div>
+        <div className="absolute top-2 right-2 flex items-center gap-1 bg-zinc-950/85 px-2 py-0.5 rounded-full text-[10px]">
+          <span className={`w-1.5 h-1.5 rounded-full ${srv.is_online ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
+          <span className={srv.is_online ? 'text-emerald-400' : 'text-red-400'}>
+            {srv.is_online ? 'Online' : 'Offline'}
+          </span>
+        </div>
+      </div>
+      <div className="p-3">
+        <h3 className="font-bold text-white text-sm truncate">{srv.name}</h3>
+        <p className="text-zinc-500 text-[11px] truncate mt-0.5">{srv.genre || 'อื่นๆ'}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-zinc-400">
+          {hasVisiblePlayers(srv) && (
+            <span className="flex items-center gap-1">
+              <Users className="w-3 h-3 text-emerald-400" />
+              {String(srv.online_players)}
+            </span>
+          )}
+          <span className="flex items-center gap-1">
+            <ThumbsUp className="w-3 h-3 text-red-400" />
+            {(srv.votes ?? 0).toLocaleString()}
+          </span>
+          {giftCount > 0 && (
+            <span className="flex items-center gap-1 text-emerald-400 font-semibold">
+              <Gift className="w-3 h-3" /> {giftCount} โค้ด
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
   );
 }

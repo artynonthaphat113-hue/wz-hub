@@ -38,6 +38,9 @@ interface ServerRow {
   request_ref?: string | null;
   country?: string | null;
   file_status?: string | null;
+  link_status?: string | null;
+  checked_at?: string | null;
+  check_note?: string | null;
   banner_url?: string | null;
   code?: string | null;
   download_url?: string | null;
@@ -157,6 +160,11 @@ export default function AdminClient() {
   const [upcomingBusy, setUpcomingBusy] = useState(false);
   const [upcomingSaved, setUpcomingSaved] = useState(false);
   const [bannerPreviewError, setBannerPreviewError] = useState(false);
+  const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
+  const [maintenanceBusy, setMaintenanceBusy] = useState(false);
+  const [maintenanceSaved, setMaintenanceSaved] = useState(false);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [checkResults, setCheckResults] = useState<Record<string, string>>({});
 
   const checkSession = useCallback(async () => {
     const { ok, data } = await api('/api/admin/session');
@@ -179,6 +187,10 @@ export default function AdminClient() {
         count: String(s.upcoming_count ?? '0'),
         genres: String(s.upcoming_genres ?? ''),
         message: String(s.upcoming_message ?? ''),
+      });
+      setMaintenance({
+        enabled: ['1', 'true'].includes(String(s.maintenance_enabled ?? '').toLowerCase()),
+        message: String(s.maintenance_message ?? ''),
       });
     }
     if (sRes.ok) setServers(sRes.data.servers ?? []);
@@ -448,6 +460,50 @@ export default function AdminClient() {
     }
   }
 
+  async function saveMaintenance(e: React.FormEvent) {
+    e.preventDefault();
+    setMaintenanceBusy(true);
+    setMaintenanceSaved(false);
+    setMsg('');
+    const { ok, data } = await api('/api/admin/settings', {
+      method: 'POST',
+      body: JSON.stringify({
+        maintenance_enabled: maintenance.enabled ? '1' : '0',
+        maintenance_message: maintenance.message,
+      }),
+    });
+    setMaintenanceBusy(false);
+    if (ok) {
+      setMaintenanceSaved(true);
+      setMsg(maintenance.enabled ? 'เปิดโหมดปิดปรับปรุงเว็บแล้ว' : 'เปิดเว็บกลับมาใช้งานปกติแล้ว');
+      setTimeout(() => setMaintenanceSaved(false), 3000);
+    } else {
+      setMsg(data?.error || 'บันทึกไม่สำเร็จ');
+    }
+  }
+
+  async function checkServerLinks(id: string) {
+    setCheckingId(id);
+    setMsg('');
+    const { ok, data } = await api('/api/admin/check-server', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    });
+    setCheckingId(null);
+    if (ok) {
+      const statusLabel =
+        data.linkStatus === 'ok' ? 'ปกติ' : data.linkStatus === 'warn' ? 'มีลิงก์เตือน' : 'มีลิงก์พัง';
+      setCheckResults((prev) => ({
+        ...prev,
+        [id]: `ตรวจเมื่อ ${new Date(data.checkedAt).toLocaleString('th-TH')} — ผล: ${statusLabel}${data.virusTotalConfigured ? '' : ' (ยังไม่เชื่อม VirusTotal)'}`,
+      }));
+      setMsg(`ตรวจลิงก์เซิร์ฟเวอร์แล้ว — ผล: ${statusLabel}`);
+      void loadAll();
+    } else {
+      setMsg(data?.error || 'ตรวจลิงก์ไม่สำเร็จ');
+    }
+  }
+
   async function deleteReport(id: string) {
     const { ok } = await api('/api/admin/reports', {
       method: 'DELETE',
@@ -677,6 +733,58 @@ export default function AdminClient() {
               บันทึกการตั้งค่า
             </button>
             {upcomingSaved && (
+              <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                <Check className="w-3.5 h-3.5" /> บันทึกสำเร็จ
+              </span>
+            )}
+          </div>
+        </form>
+
+        {/* โหมดปิดปรับปรุงเว็บ (Maintenance Mode) */}
+        <form
+          onSubmit={saveMaintenance}
+          className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3"
+        >
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <Shield className="w-4 h-4 text-red-400" /> โหมดปิดปรับปรุงเว็บ (Maintenance Mode)
+          </h2>
+
+          <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer w-fit">
+            <input
+              type="checkbox"
+              checked={maintenance.enabled}
+              onChange={(e) => setMaintenance({ ...maintenance, enabled: e.target.checked })}
+              className="accent-red-500"
+            />
+            ปิดเว็บชั่วคราว — ผู้ใช้งานเห็นหน้า &quot;กำลังอัปเดต&quot; (หน้า /admin ยังใช้ได้ปกติ)
+          </label>
+
+          <div>
+            <label className={labelCls}>ข้อความแจ้งเตือน (เว้นว่าง = ข้อความเริ่มต้น)</label>
+            <textarea
+              rows={2}
+              maxLength={500}
+              className={inputCls}
+              value={maintenance.message}
+              onChange={(e) => setMaintenance({ ...maintenance, message: e.target.value })}
+              placeholder="เช่น ระบบกำลังอัปเดตเซิร์ฟเวอร์ใหม่ กลับมาในอีกสักครู่ครับ"
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={maintenanceBusy}
+              className={`text-sm font-bold px-5 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                maintenance.enabled
+                  ? 'bg-red-600 hover:bg-red-500 text-white'
+                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              }`}
+            >
+              {maintenanceBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+              {maintenance.enabled ? 'เปิดโหมดปิดเว็บ' : 'ปิดโหมด — เปิดเว็บปกติ'}
+            </button>
+            {maintenanceSaved && (
               <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
                 <Check className="w-3.5 h-3.5" /> บันทึกสำเร็จ
               </span>
@@ -1001,7 +1109,25 @@ export default function AdminClient() {
                         >
                           {s.file_status === 'checked' ? 'ตรวจไฟล์แล้ว' : 'รอตรวจสอบ'}
                         </span>
+                        {s.link_status === 'ok' && (
+                          <span className="bg-emerald-500/10 text-emerald-400 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            ลิงก์ปกติ
+                          </span>
+                        )}
+                        {s.link_status === 'warn' && (
+                          <span className="bg-amber-500/15 text-amber-400 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            ลิงก์เตือน
+                          </span>
+                        )}
+                        {s.link_status === 'fail' && (
+                          <span className="bg-red-500/15 text-red-400 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            ลิงก์พัง
+                          </span>
+                        )}
                       </div>
+                      {checkResults[s.id] && (
+                        <div className="text-[10px] text-zinc-500 mt-0.5">{checkResults[s.id]}</div>
+                      )}
                     </td>
                     <td className="py-2.5 pr-3">
                       <button
@@ -1074,6 +1200,18 @@ export default function AdminClient() {
                             อนุมัติ
                           </button>
                         )}
+                        <button
+                          onClick={() => void checkServerLinks(s.id)}
+                          disabled={checkingId === s.id}
+                          className="p-1.5 text-zinc-400 hover:text-sky-400 hover:bg-zinc-800 rounded-lg transition cursor-pointer disabled:opacity-50"
+                          title="ตรวจลิงก์/ไฟล์จริง"
+                        >
+                          {checkingId === s.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Search className="w-4 h-4" />
+                          )}
+                        </button>
                         <button
                           onClick={() => startEdit(s)}
                           className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition cursor-pointer"
