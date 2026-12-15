@@ -22,6 +22,7 @@ interface Server {
   online_players?: string | number | null;
   show_players?: boolean;
   votes: number;
+  is_verified?: boolean;
   description: string;
   banner_url?: string | null;
   code?: string | null;
@@ -65,6 +66,11 @@ async function ServerContent({
   }
 
   const server = data as Server;
+
+  // เซิร์ฟเวอร์ที่รอแอดมินยืนยันตัวตนจะยังไม่แสดง publicly
+  if (server.is_verified === false) {
+    notFound();
+  }
 
   // ดึง Gift Codes ของเซิร์ฟเวอร์นี้ (รองรับทั้งคอลัมน์ code และ code_string)
   const { data: giftRows } = await supabase

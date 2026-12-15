@@ -32,6 +32,8 @@ interface Server {
   show_players?: boolean;
   votes: number;
   description: string;
+  is_verified?: boolean;
+  request_ref?: string | null;
   banner_url?: string | null;
   download_url?: string | null;
   website_url?: string | null;
@@ -65,7 +67,8 @@ export default function HomePage() {
   const [pageUrl, setPageUrl] = useState('');
   const [groupUrl, setGroupUrl] = useState('');
   const [downloadUrl, setDownloadUrl] = useState('');
-  const [wantPin, setWantPin] = useState(false);
+  const [submitResult, setSubmitResult] = useState<{ name: string; genre: string; requestRef: string } | null>(null);
+  const [copiedMsg, setCopiedMsg] = useState(false);
 
   useEffect(() => {
     void fetchServers();
@@ -86,7 +89,9 @@ export default function HomePage() {
         setServers([]);
         setFetchError(`ดึงข้อมูลเซิร์ฟไม่สำเร็จ: ${error.message}`);
       } else {
-        setServers(Array.isArray(data) ? data : []);
+        // ซ่อนเซิร์ฟเวอร์ที่รอแอดมินยืนยันตัวตน (is_verified === false)
+        const rows = Array.isArray(data) ? data : [];
+        setServers(rows.filter((s) => s.is_verified !== false));
       }
     } catch (err) {
       setServers([]);
@@ -129,9 +134,12 @@ export default function HomePage() {
         setPageUrl('');
         setGroupUrl('');
         setDownloadUrl('');
-        setWantPin(false);
-        setShowPromoteModal(false);
-        await fetchServers();
+        setCopiedMsg(false);
+        setSubmitResult({
+          name: name.trim(),
+          genre,
+          requestRef: typeof data?.requestRef === 'string' ? data.requestRef : '',
+        });
       }
     } catch {
       setFormMsg('เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');
@@ -193,11 +201,12 @@ export default function HomePage() {
               type="button"
               onClick={() => {
                 setFormMsg('');
+                setSubmitResult(null);
                 setShowPromoteModal(true);
               }}
               className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap cursor-pointer"
             >
-              + ลงเซิร์ฟ / ปักหมุด
+              + ลงเซิร์ฟ
             </button>
           </div>
         </div>
@@ -418,9 +427,82 @@ export default function HomePage() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-white mb-1">ลงเซิร์ฟ / ขอปักหมุด</h3>
+            {submitResult ? (
+              <div className="space-y-4">
+                <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-xl p-4">
+                  <h3 className="text-base font-bold text-emerald-300 mb-1">ส่งคำขอลงเซิร์ฟเวอร์สำเร็จ!</h3>
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    ระบบบันทึกคำขอของคุณไว้แล้ว ขั้นตอนถัดไปคือ<strong className="text-white">ยืนยันตัวตนกับเพจ</strong>{' '}
+                    เพื่อให้แอดมินตรวจสอบและอนุมัติเผยแพร่บนหน้าเว็บ
+                  </p>
+                </div>
+
+                <div className="bg-zinc-800/70 border border-zinc-700 rounded-xl p-3.5 text-xs space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">ชื่อเซิร์ฟเวอร์</span>
+                    <span className="text-white font-semibold text-right">{submitResult.name}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">หมวดหมู่</span>
+                    <span className="text-white">{submitResult.genre}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">รหัสอ้างอิงคำขอ</span>
+                    <span className="text-red-400 font-mono font-bold">{submitResult.requestRef || '-'}</span>
+                  </div>
+                </div>
+
+                <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3.5 text-xs text-amber-200 leading-relaxed">
+                  <strong>หมายเหตุ:</strong> หลังส่งแล้ว<strong>ไม่สามารถแก้ไขข้อมูลเองผ่านหน้าเว็บได้</strong>
+                  หากต้องการแก้ไข ลิงก์ หรือขอปักหมุด/โปรโมท
+                  กรุณา<strong>ทักหาเพจ WZLIST.TH เท่านั้น</strong> พร้อมแจ้งรหัสอ้างอิงคำขอ
+                </div>
+
+                {submitResult.requestRef && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const msg = `สวัสดีครับ ผม/ดิฉันต้องการยืนยันตัวตนสำหรับคำขอลงเซิร์ฟเวอร์\nชื่อเซิร์ฟ: ${submitResult.name}\nหมวดหมู่: ${submitResult.genre}\nรหัสอ้างอิง: ${submitResult.requestRef}`;
+                      try {
+                        await navigator.clipboard.writeText(msg);
+                        setCopiedMsg(true);
+                        setTimeout(() => setCopiedMsg(false), 2000);
+                      } catch {
+                        /* clipboard อาจถูกปฏิเสธ */
+                      }
+                    }}
+                    className="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer"
+                  >
+                    {copiedMsg ? 'คัดลอกข้อความแล้ว ✓' : 'คัดลอกข้อความแจ้งยืนยันตัวตน'}
+                  </button>
+                )}
+
+                <a
+                  href={MESSENGER_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block w-full text-center bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold px-4 py-2.5 rounded-lg transition"
+                >
+                  ทักแชทเพจเพื่อยืนยันตัวตน →
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmitResult(null);
+                    setShowPromoteModal(false);
+                  }}
+                  className="w-full text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                >
+                  ปิดหน้าต่าง
+                </button>
+              </div>
+            ) : (
+            <>
+            <h3 className="text-lg font-bold text-white mb-1">ลงเซิร์ฟเวอร์ฟรี</h3>
             <p className="text-xs text-zinc-400 mb-4">
-              กรอกข้อมูลเซิร์ฟและลิงก์รูปหน้าปกได้เลย ถ้าอยากปักหมุดอยู่บนสุดให้ทักเพจต่อหลังลงเสร็จ
+              กรอกข้อมูลเซิร์ฟและลิงก์รูปหน้าปกได้เลย หลังส่งต้องยืนยันตัวตนกับเพจก่อนเผยแพร่
+              และไม่สามารถแก้ไขเองผ่านหน้าเว็บได้
             </p>
 
             <form onSubmit={handleAddServer} className="space-y-3.5 text-sm">
@@ -513,46 +595,27 @@ export default function HomePage() {
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-red-300 pt-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={wantPin}
-                  onChange={(e) => setWantPin(e.target.checked)}
-                  className="rounded accent-red-500"
-                />
-                สนใจซื้อแพ็กเกจปักหมุดให้อยู่โซนบนสุด (กดลงเซิร์ฟแล้วไปทักเพจต่อ)
-              </label>
-
               {formMsg && <p className="text-xs text-red-400">{formMsg}</p>}
 
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <a
-                  href={MESSENGER_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-sky-400 hover:underline"
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPromoteModal(false)}
+                  className="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
                 >
-                  ทักเพจซื้อปักหมุด →
-                </a>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowPromoteModal(false)}
-                    className="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
-                  >
-                    ยกเลิก
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
-                  >
-                    {submitting ? 'กำลังลง...' : 'ลงเซิร์ฟเลย'}
-                  </button>
-                </div>
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting ? 'กำลังส่ง...' : 'ส่งคำขอลงเซิร์ฟ'}
+                </button>
               </div>
             </form>
+            </>
+            )}
           </div>
         </div>
       )}

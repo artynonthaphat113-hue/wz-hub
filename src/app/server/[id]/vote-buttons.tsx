@@ -173,6 +173,18 @@ export function VoteButtons({
     }
   }
 
+  // กดรับ/คัดลอก gift code → นับ claim_count +1 ฝั่ง server (fire-and-forget)
+  function handleCopyGiftCode(g: GiftCodeItem) {
+    void handleCopy(g.code, g.id);
+    void fetch('/api/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: g.id }),
+    }).catch(() => {
+      // ไม่ต้องแจ้ง error — การนับสถิติไม่กระทบผู้ใช้
+    });
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
@@ -300,7 +312,7 @@ export function VoteButtons({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy(g.code, g.id)}
+                    onClick={() => handleCopyGiftCode(g)}
                     className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     {copiedId === g.id ? (

@@ -20,7 +20,7 @@ const URL_FIELDS = [
   'group_url',
 ] as const;
 
-const BOOL_FIELDS = ['is_official', 'is_pinned', 'is_online', 'show_players'] as const;
+const BOOL_FIELDS = ['is_official', 'is_pinned', 'is_online', 'show_players', 'is_verified'] as const;
 const NUM_FIELDS = ['pin_order', 'port', 'votes'] as const;
 const ALL_FIELDS = new Set<string>([
   ...Object.keys(TEXT_LIMITS),
@@ -29,6 +29,7 @@ const ALL_FIELDS = new Set<string>([
   ...NUM_FIELDS,
   'code',
   'online_players',
+  'request_ref',
 ]);
 
 function unauthorized() {

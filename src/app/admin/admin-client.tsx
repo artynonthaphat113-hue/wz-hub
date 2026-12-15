@@ -32,6 +32,8 @@ interface ServerRow {
   online_players?: string | number | null;
   show_players?: boolean;
   votes: number;
+  is_verified?: boolean;
+  request_ref?: string | null;
   banner_url?: string | null;
   code?: string | null;
   download_url?: string | null;
@@ -48,6 +50,7 @@ interface GiftCode {
   code?: string | null;
   code_string?: string | null;
   description?: string | null;
+  claim_count?: number | null;
   created_at?: string;
   servers?: { name: string } | null;
 }
@@ -69,6 +72,7 @@ const emptyServerForm = {
   pin_order: 99,
   is_official: false,
   show_players: true,
+  is_verified: true,
   online_players: '',
   votes: 0,
   banner_url: '',
@@ -107,7 +111,7 @@ export default function AdminClient() {
   const [msg, setMsg] = useState('');
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'pinned' | 'official'>('all');
+  const [filter, setFilter] = useState<'all' | 'pinned' | 'official' | 'pending'>('all');
 
   const [showServerForm, setShowServerForm] = useState(false);
   const [serverForm, setServerForm] = useState<ServerFormState>(emptyServerForm);
@@ -122,6 +126,9 @@ export default function AdminClient() {
   const [giftBusy, setGiftBusy] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deleteCodeTarget, setDeleteCodeTarget] = useState<GiftCode | null>(null);
+  const [codeSearch, setCodeSearch] = useState('');
+  const [codeServerFilter, setCodeServerFilter] = useState('');
+  const [uploadingBanner, setUploadingBanner] = useState(false);
 
   const checkSession = useCallback(async () => {
     const { ok, data } = await api('/api/admin/session');
@@ -183,10 +190,54 @@ export default function AdminClient() {
     return servers.filter((s) => {
       if (filter === 'pinned' && !s.is_pinned) return false;
       if (filter === 'official' && !s.is_official) return false;
+      if (filter === 'pending' && s.is_verified !== false) return false;
       if (q && !(s.name ?? '').toLowerCase().includes(q)) return false;
       return true;
     });
   }, [servers, search, filter]);
+
+  // จัดกลุ่ม gift codes ตามเซิร์ฟเวอร์ + ค้นหา/กรอง
+  const groupedCodes = useMemo(() => {
+    const q = codeSearch.trim().toLowerCase();
+    const list = codes.filter((c) => {
+      if (codeServerFilter && c.server_id !== codeServerFilter) return false;
+      if (!q) return true;
+      const codeText = (c.code ?? c.code_string ?? '').toLowerCase();
+      const descText = (c.description ?? '').toLowerCase();
+      const serverText = (c.servers?.name ?? '').toLowerCase();
+      return codeText.includes(q) || descText.includes(q) || serverText.includes(q);
+    });
+
+    const map = new Map<string, { name: string; items: GiftCode[]; totalClaims: number }>();
+    for (const c of list) {
+      const name = c.servers?.name ?? 'ไม่ทราบเซิร์ฟเวอร์';
+      const entry = map.get(c.server_id) ?? { name, items: [], totalClaims: 0 };
+      entry.items.push(c);
+      entry.totalClaims += c.claim_count ?? 0;
+      map.set(c.server_id, entry);
+    }
+    return [...map.entries()];
+  }, [codes, codeSearch, codeServerFilter]);
+
+  async function handleBannerUpload(file: File) {
+    setUploadingBanner(true);
+    setMsg('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.url === 'string') {
+        setServerForm((f) => ({ ...f, banner_url: data.url }));
+      } else {
+        setMsg(data?.error || 'อัปโหลดรูปไม่สำเร็จ');
+      }
+    } catch {
+      setMsg('อัปโหลดรูปไม่สำเร็จ');
+    } finally {
+      setUploadingBanner(false);
+    }
+  }
 
   function startAdd() {
     setEditingId(null);
@@ -206,6 +257,7 @@ export default function AdminClient() {
       pin_order: s.pin_order ?? 99,
       is_official: s.is_official ?? false,
       show_players: s.show_players ?? true,
+      is_verified: s.is_verified ?? true,
       online_players: s.online_players == null ? '' : String(s.online_players),
       votes: s.votes ?? 0,
       banner_url: s.banner_url ?? '',
@@ -463,7 +515,7 @@ export default function AdminClient() {
                 className={`${inputCls} pl-9`}
               />
             </div>
-            {(['all', 'pinned', 'official'] as const).map((f) => (
+            {(['all', 'pinned', 'official', 'pending'] as const).map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
@@ -473,7 +525,7 @@ export default function AdminClient() {
                     : 'bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-700'
                 }`}
               >
-                {f === 'all' ? 'ทั้งหมด' : f === 'pinned' ? 'ปักหมุด' : 'Official'}
+                {f === 'all' ? 'ทั้งหมด' : f === 'pinned' ? 'ปักหมุด' : f === 'official' ? 'Official' : 'รอยืนยัน'}
               </button>
             ))}
           </div>
@@ -569,7 +621,7 @@ export default function AdminClient() {
                   />
                   Official
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer col-span-2">
+                <label className="flex items-center gap-2 text-xs text-zinc-300 col-span-2">
                   <input
                     type="checkbox"
                     checked={serverForm.show_players}
@@ -578,10 +630,57 @@ export default function AdminClient() {
                   />
                   แสดงจำนวนผู้เล่นบนหน้าเว็บ
                 </label>
+                <label className="flex items-center gap-2 text-xs text-zinc-300 col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={serverForm.is_verified}
+                    onChange={(e) => setServerForm({ ...serverForm, is_verified: e.target.checked })}
+                    className="accent-emerald-500"
+                  />
+                  ยืนยันตัวตนแล้ว / แสดงบนหน้าเว็บ
+                </label>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className={labelCls}>ลิงก์รูป Banner (URL)</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    className={`${inputCls} flex-1 min-w-48`}
+                    value={serverForm.banner_url}
+                    onChange={(e) => setServerForm({ ...serverForm, banner_url: e.target.value })}
+                    placeholder="https://... หรือ /warzth_banner.jpg"
+                  />
+                  <label className={`shrink-0 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 ${uploadingBanner ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
+                    {uploadingBanner ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    อัปโหลดรูปภาพ
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleBannerUpload(f);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                {serverForm.banner_url && (
+                  <div className="mt-2 flex items-center gap-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={serverForm.banner_url}
+                      alt="banner preview"
+                      className="h-14 w-28 object-cover rounded-lg border border-zinc-700 bg-zinc-800"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                    <span className="text-[11px] text-zinc-500">ตัวอย่างรูป — รองรับ .jpg .png .webp (≤5MB)</span>
+                  </div>
+                )}
               </div>
               {(
                 [
-                  ['banner_url', 'ลิงก์รูป Banner'],
                   ['facebook_page_url', 'ลิงก์เพจ'],
                   ['facebook_group_url', 'ลิงก์กลุ่ม'],
                   ['download_url', 'ลิงก์ดาวน์โหลด'],
@@ -594,7 +693,7 @@ export default function AdminClient() {
                     className={inputCls}
                     value={serverForm[field]}
                     onChange={(e) => setServerForm({ ...serverForm, [field]: e.target.value })}
-                    placeholder={field === 'banner_url' ? 'https://... หรือ /warzth_banner.jpg' : 'https://...'}
+                    placeholder="https://..."
                   />
                 </div>
               ))}
@@ -634,9 +733,17 @@ export default function AdminClient() {
                 {filteredServers.map((s) => (
                   <tr key={s.id} className="border-b border-zinc-800/60 hover:bg-zinc-800/40">
                     <td className="py-2.5 pr-3">
-                      <div className="font-semibold text-white">{s.name}</div>
+                      <div className="font-semibold text-white flex items-center gap-2 flex-wrap">
+                        {s.name}
+                        {s.is_verified === false && (
+                          <span className="bg-amber-500/15 text-amber-400 border border-amber-500/40 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            รอยืนยัน
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-zinc-500">
                         {s.genre || 'อื่นๆ'} · ลำดับ {s.pin_order}
+                        {s.request_ref ? ` · ${s.request_ref}` : ''}
                       </div>
                     </td>
                     <td className="py-2.5 pr-3">
@@ -701,6 +808,15 @@ export default function AdminClient() {
                     </td>
                     <td className="py-2.5">
                       <div className="flex items-center justify-end gap-1">
+                        {s.is_verified === false && (
+                          <button
+                            onClick={() => quickPatch(s.id, { is_verified: true })}
+                            className="px-2 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer"
+                            title="ยืนยันตัวตนแล้ว / อนุมัติขึ้นหน้าเว็บ"
+                          >
+                            อนุมัติ
+                          </button>
+                        )}
                         <button
                           onClick={() => startEdit(s)}
                           className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition cursor-pointer"
@@ -786,46 +902,109 @@ export default function AdminClient() {
             </div>
           </form>
 
-          <div className="space-y-2">
-            {codes.map((c) => (
+          {/* Search + filter gift codes */}
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <div className="relative flex-1 min-w-48">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={codeSearch}
+                onChange={(e) => setCodeSearch(e.target.value)}
+                placeholder="ค้นหารหัสโค้ด / ของรางวัล / ชื่อเซิร์ฟ..."
+                className={`${inputCls} pl-9`}
+              />
+            </div>
+            <select
+              value={codeServerFilter}
+              onChange={(e) => setCodeServerFilter(e.target.value)}
+              className={`${inputCls} w-auto min-w-44`}
+            >
+              <option value="">— ทุกเซิร์ฟเวอร์ —</option>
+              {servers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Codes grouped by server */}
+          <div className="space-y-4">
+            {groupedCodes.map(([serverId, group]) => (
               <div
-                key={c.id}
-                className="flex flex-wrap items-center justify-between gap-2 bg-zinc-800/50 border border-zinc-800 rounded-lg px-3.5 py-2.5"
+                key={serverId}
+                className="bg-zinc-800/40 border border-zinc-800 rounded-xl overflow-hidden"
               >
-                <div className="min-w-0">
-                  <code className="text-emerald-300 font-mono text-sm">
-                    {c.code ?? c.code_string}
-                  </code>
-                  <span className="text-[11px] text-zinc-500 ml-2">
-                    {c.servers?.name ?? '—'}
-                    {c.description ? ` · ${c.description}` : ''}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-zinc-800/70 border-b border-zinc-800">
+                  <div className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-emerald-400" />
+                    <span className="font-bold text-white text-sm">{group.name}</span>
+                    <span className="text-[11px] text-zinc-500">
+                      {group.items.length} โค้ด · ถูกรับแล้ว {group.totalClaims.toLocaleString()} ครั้ง
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    onClick={() => copyCode(c.code ?? c.code_string ?? '', c.id)}
-                    className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition cursor-pointer"
-                    title="คัดลอกโค้ด"
-                  >
-                    {copiedId === c.id ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => setDeleteCodeTarget(c)}
-                    className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg transition cursor-pointer"
-                    title="ลบโค้ด"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm min-w-[560px]">
+                    <thead>
+                      <tr className="text-left text-[11px] uppercase tracking-wide text-zinc-500 border-b border-zinc-800/60">
+                        <th className="py-2 px-4">รหัสโค้ด</th>
+                        <th className="py-2 px-4">ของรางวัล / คำอธิบาย</th>
+                        <th className="py-2 px-4 text-right">ถูกรับแล้ว</th>
+                        <th className="py-2 px-4 text-right">จัดการ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.items.map((c) => (
+                        <tr key={c.id} className="border-b border-zinc-800/40 last:border-0 hover:bg-zinc-800/30">
+                          <td className="py-2 px-4">
+                            <code className="text-emerald-300 font-mono font-bold text-sm">
+                              {c.code ?? c.code_string}
+                            </code>
+                          </td>
+                          <td className="py-2 px-4 text-zinc-400 text-xs">
+                            {c.description || '—'}
+                          </td>
+                          <td className="py-2 px-4 text-right text-zinc-300 text-xs font-semibold">
+                            {(c.claim_count ?? 0).toLocaleString()} ครั้ง
+                          </td>
+                          <td className="py-2 px-4">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={() => copyCode(c.code ?? c.code_string ?? '', c.id)}
+                                className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition cursor-pointer"
+                                title="คัดลอกโค้ด"
+                              >
+                                {copiedId === c.id ? (
+                                  <Check className="w-4 h-4 text-emerald-400" />
+                                ) : (
+                                  <Copy className="w-4 h-4" />
+                                )}
+                              </button>
+                              <button
+                                onClick={() => setDeleteCodeTarget(c)}
+                                className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg transition cursor-pointer"
+                                title="ลบโค้ด"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             ))}
             {codes.length === 0 && (
               <div className="text-center text-zinc-500 text-sm py-6">
                 ยังไม่มี gift code — เพิ่มได้จากฟอร์มด้านบน
+              </div>
+            )}
+            {codes.length > 0 && groupedCodes.length === 0 && (
+              <div className="text-center text-zinc-500 text-sm py-6">
+                ไม่พบโค้ดที่ตรงกับเงื่อนไขการค้นหา/กรอง
               </div>
             )}
           </div>

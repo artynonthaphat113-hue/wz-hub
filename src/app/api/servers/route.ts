@@ -81,7 +81,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // บังคับค่า default ฝั่ง server — กันคนยิง API ตั้งปักหมุด/โหวตเอง
+    // รหัสอ้างอิงคำขอสำหรับยืนยันตัวตนกับเพจ
+    const requestRef = `REQ-${Math.random().toString(36).slice(2, 6).toUpperCase()}${Date.now().toString(36).slice(-3).toUpperCase()}`;
+
+    // บังคับค่า default ฝั่ง server — กันคนยิง API ตั้งปักหมุด/โหวต/verified เอง
+    // เซิร์ฟใหม่จากฟอร์มสาธารณะอยู่ในสถานะรอแอดมินยืนยันตัวตน
     const { error } = await supabaseAdmin.from('servers').insert([
       {
         name,
@@ -89,6 +93,8 @@ export async function POST(request: Request) {
         description: description || 'เซิร์ฟเวอร์เปิดใหม่ พร้อมเข้าเล่น',
         is_official: false,
         is_pinned: false,
+        is_verified: false,
+        request_ref: requestRef,
         pin_order: 99,
         is_online: true,
         online_players: '0',
@@ -101,7 +107,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `ลงเซิร์ฟไม่สำเร็จ: ${error.message}` }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, requestRef });
   } catch {
     return NextResponse.json({ error: 'เกิดข้อผิดพลาดภายในระบบ' }, { status: 500 });
   }
