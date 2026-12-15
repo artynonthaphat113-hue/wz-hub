@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isAdminKeyRequest } from '@/lib/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { CHECKED_URL_FIELDS, runServerCheckAndSave } from '@/lib/link-check';
 
 const TEXT_LIMITS: Record<string, number> = {
   name: 100,
@@ -122,12 +123,26 @@ export async function POST(request: Request) {
   }
 
   const fields = pickFields(body);
-  const { error } = await supabaseAdmin.from('servers').insert([{ name, ...fields }]);
+  const { data: inserted, error } = await supabaseAdmin
+    .from('servers')
+    .insert([{ name, ...fields }])
+    .select()
+    .single();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({ ok: true });
+
+  // บันทึกเสร็จ → ตรวจลิงก์อัตโนมัติและปรับสถานะ (file_status/link_status)
+  let autoCheck = null;
+  if (inserted) {
+    autoCheck = await runServerCheckAndSave(
+      inserted.id,
+      inserted as Record<string, unknown>
+    );
+  }
+
+  return NextResponse.json({ ok: true, autoCheck });
 }
 
 export async function PATCH(request: Request) {
@@ -158,7 +173,23 @@ export async function PATCH(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({ ok: true });
+
+  // ถ้าฟอร์มส่งฟิลด์ลิงก์มาด้วย (เช่นบันทึกฟอร์มเต็ม) → ตรวจลิงก์อัตโนมัติ
+  // quickPatch (ปักหมุด/อนุมัติ/สถานะ) ไม่มี URL field → ข้าม ไม่ให้ช้าลง
+  const touchedUrl = CHECKED_URL_FIELDS.some((f) => f in fields);
+  let autoCheck = null;
+  if (touchedUrl) {
+    const { data: updated } = await supabaseAdmin
+      .from('servers')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (updated) {
+      autoCheck = await runServerCheckAndSave(id, updated as Record<string, unknown>);
+    }
+  }
+
+  return NextResponse.json({ ok: true, autoCheck });
 }
 
 export async function DELETE(request: Request) {

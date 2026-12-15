@@ -341,7 +341,7 @@ export default function AdminClient() {
       setMsg('กรุณากรอกชื่อเซิร์ฟเวอร์');
       return;
     }
-    setMsg('');
+    setMsg('กำลังบันทึกและตรวจลิงก์...');
 
     const payload: Record<string, unknown> = { ...serverForm };
     const { ok, data } = editingId
@@ -353,7 +353,17 @@ export default function AdminClient() {
 
     if (ok) {
       setShowServerForm(false);
-      setMsg(editingId ? 'แก้ไขเซิร์ฟเวอร์แล้ว' : 'เพิ่มเซิร์ฟเวอร์แล้ว');
+      const check = data?.autoCheck as { linkStatus?: string } | null | undefined;
+      const base = editingId ? 'แก้ไขเซิร์ฟเวอร์แล้ว' : 'เพิ่มเซิร์ฟเวอร์แล้ว';
+      const checkMsg =
+        check?.linkStatus === 'ok'
+          ? ' — ตรวจลิงก์ผ่าน ปรับสถานะเป็น "ตรวจไฟล์แล้ว"'
+          : check?.linkStatus === 'warn'
+            ? ' — ลิงก์บางส่วนมีปัญหา แต่ยังตั้งเป็น "ตรวจไฟล์แล้ว"'
+            : check?.linkStatus === 'fail'
+              ? ' — ลิงก์หลักใช้งานไม่ได้ คงสถานะ "รอตรวจสอบ"'
+              : '';
+      setMsg(`${base}${checkMsg}`);
       await loadAll();
     } else {
       setMsg(data?.error || 'บันทึกไม่สำเร็จ');
