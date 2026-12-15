@@ -13,6 +13,7 @@ import {
   MessageCircle,
   X,
   Server as ServerIcon,
+  ShieldCheck,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SafeImage from '@/components/SafeImage';
@@ -242,6 +243,16 @@ export default function HomePage() {
           </span>
         </div>
 
+        {/* แถบจุดยืนด้านความปลอดภัย */}
+        <div className="mb-8 flex items-start gap-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-4 py-3">
+          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <strong className="text-emerald-300">เคยสงสัยไหมว่าทำไมบางเซิร์ฟถึงไม่มีชื่ออยู่ที่นี่?</strong>{' '}
+            — WZLIST.TH สนับสนุนเฉพาะเซิร์ฟเวอร์ที่ปลอดภัย ไร้ไวรัสและโทรจัน
+            เพื่อปกป้องคอมพิวเตอร์ของคุณเท่านั้น
+          </p>
+        </div>
+
         {fetchError && (
           <div className="mb-6 bg-red-950/60 border border-red-500/50 text-red-200 rounded-xl p-4 text-sm flex items-center justify-between gap-4">
             <span>{fetchError}</span>
@@ -413,6 +424,14 @@ export default function HomePage() {
           >
             <MessageCircle className="w-4 h-4" /> เพจหลัก WZLIST.TH
           </a>
+        </div>
+        <div className="border-t border-zinc-800/60">
+          <div className="max-w-6xl mx-auto px-4 py-4 text-[11px] sm:text-xs text-zinc-500 leading-relaxed">
+            <span className="text-zinc-300 font-semibold">จุดยืนของ WZLIST.TH:</span> โหลดเกมมาเล่น
+            ไม่ใช่โหลดของแถมมาลงเครื่อง — เรายืนหยัดคัดกรองและสนับสนุนเฉพาะเซิร์ฟเวอร์ WarZ
+            ที่ปลอดภัย ปลอดไวรัสและโทรจันแก่คอมพิวเตอร์ผู้เล่นเท่านั้น
+            หากพบเซิร์ฟเวอร์ที่มีไฟล์ต้องสงสัย สามารถแจ้งทีมงานผ่านเพจได้ทันที
+          </div>
         </div>
       </footer>
 
@@ -593,6 +612,12 @@ export default function HomePage() {
                   placeholder="จุดเด่นเซิร์ฟ แนวเล่น ของแจก..."
                   className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
                 />
+              </div>
+
+              <div className="bg-red-950/40 border border-red-500/40 rounded-xl p-3 text-xs text-red-200/90 leading-relaxed">
+                <strong className="text-red-300">ข้อกำหนด:</strong> ไม่ใช่ทุกเซิร์ฟจะได้ขึ้นหน้าเว็บนี้:
+                เราสนับสนุนเฉพาะเซิร์ฟเวอร์ที่ปลอดภัย ไม่มีไวรัสหรือโทรจันแอบแฝงในตัวเกม
+                หากตรวจพบจะถูกลบออกจากระบบทันที
               </div>
 
               {formMsg && <p className="text-xs text-red-400">{formMsg}</p>}

@@ -8,6 +8,7 @@ import {
   ThumbsUp,
   Pin,
   Shield,
+  ShieldCheck,
 } from 'lucide-react';
 import { VoteButtons } from './vote-buttons';
 import SafeImage from '@/components/SafeImage';
@@ -164,6 +165,15 @@ async function ServerContent({
           pageUrl={normalizeUrl(server.facebook_page_url ?? server.page_url)}
           groupUrl={normalizeUrl(server.facebook_group_url ?? server.group_url)}
         />
+      </div>
+
+      {/* จุดยืนด้านความปลอดภัย */}
+      <div className="mt-4 flex items-start gap-2.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-4 py-3">
+        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <p className="text-[11px] sm:text-xs text-emerald-100/80 leading-relaxed">
+          WZLIST.TH สนับสนุนเฉพาะเซิร์ฟเวอร์ที่ปลอดภัย ไร้ไวรัสและโทรจัน
+          หากพบไฟล์ต้องสงสัยในเซิร์ฟเวอร์นี้ สามารถแจ้งทีมงานผ่านเพจได้ทันที
+        </p>
       </div>
     </>
   );
