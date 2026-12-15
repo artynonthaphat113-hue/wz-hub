@@ -160,7 +160,11 @@ export default function AdminClient() {
   const [upcomingBusy, setUpcomingBusy] = useState(false);
   const [upcomingSaved, setUpcomingSaved] = useState(false);
   const [bannerPreviewError, setBannerPreviewError] = useState(false);
-  const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
+  const [maintenance, setMaintenance] = useState({
+    enabled: false,
+    message: '',
+    adminPreview: false,
+  });
   const [maintenanceBusy, setMaintenanceBusy] = useState(false);
   const [maintenanceSaved, setMaintenanceSaved] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
@@ -191,6 +195,9 @@ export default function AdminClient() {
       setMaintenance({
         enabled: ['1', 'true'].includes(String(s.maintenance_enabled ?? '').toLowerCase()),
         message: String(s.maintenance_message ?? ''),
+        adminPreview: ['1', 'true'].includes(
+          String(s.maintenance_admin_preview ?? '').toLowerCase()
+        ),
       });
     }
     if (sRes.ok) setServers(sRes.data.servers ?? []);
@@ -470,6 +477,7 @@ export default function AdminClient() {
       body: JSON.stringify({
         maintenance_enabled: maintenance.enabled ? '1' : '0',
         maintenance_message: maintenance.message,
+        maintenance_admin_preview: maintenance.adminPreview ? '1' : '0',
       }),
     });
     setMaintenanceBusy(false);
@@ -757,6 +765,18 @@ export default function AdminClient() {
               className="accent-red-500"
             />
             ปิดเว็บชั่วคราว — ผู้ใช้งานเห็นหน้า &quot;กำลังอัปเดต&quot; (หน้า /admin ยังใช้ได้ปกติ)
+          </label>
+
+          <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer w-fit">
+            <input
+              type="checkbox"
+              checked={maintenance.adminPreview}
+              onChange={(e) =>
+                setMaintenance({ ...maintenance, adminPreview: e.target.checked })
+              }
+              className="accent-sky-500"
+            />
+            แอดมินดูหน้าเว็บได้ขณะปิดอัปเดต (ต้องล็อกอิน /admin ก่อน)
           </label>
 
           <div>

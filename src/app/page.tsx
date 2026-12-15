@@ -191,14 +191,28 @@ export default function HomePage() {
       setSiteSettings(settings);
 
       // Maintenance mode — ถ้าแอดมินเปิดอยู่ ให้แสดงหน้าแจ้งปิดปรับปรุงแทนทั้งเว็บ
+      // ยกเว้นแอดมินที่ล็อกอินอยู่และเปิดตัวเลือก "แอดมินดูหน้าเว็บได้" ใน /admin
       const maintOn = ['1', 'true'].includes(
         String(settings.maintenance_enabled ?? '').toLowerCase()
       );
-      setMaintenance({
-        on: maintOn,
-        message: String(settings.maintenance_message ?? '').trim(),
-      });
+      const maintMessage = String(settings.maintenance_message ?? '').trim();
+      let blocked = maintOn;
       if (maintOn) {
+        const previewOn = ['1', 'true'].includes(
+          String(settings.maintenance_admin_preview ?? '').toLowerCase()
+        );
+        if (previewOn) {
+          try {
+            const sess = await fetch('/api/admin/session');
+            const sessData = await sess.json().catch(() => ({}));
+            if (sess.ok && sessData?.ok) blocked = false;
+          } catch {
+            // เช็คสิทธิ์ไม่สำเร็จ → ถือว่าไม่ใช่แอดมิน
+          }
+        }
+      }
+      setMaintenance({ on: blocked, message: maintMessage });
+      if (blocked) {
         setLoading(false);
         return;
       }
@@ -289,8 +303,8 @@ export default function HomePage() {
   const pinnedServers = filteredServers.filter((s) => Boolean(s.is_pinned));
   const regularServers = filteredServers.filter((s) => !s.is_pinned);
 
-  // มุมมองแนวนอนแยกหมวดสไตล์ Netflix — จัดกลุ่มจากข้อมูลจริงที่มีอยู่
-  const netflixRows = useMemo(() => {
+  // มุมมองแนวนอนแยกหมวด — จัดกลุ่มจากข้อมูลจริงที่มีอยู่
+  const rowGroups = useMemo(() => {
     const rows: { title: string; items: Server[] }[] = [];
     const fresh = filteredServers.filter((s) => isNewServer(s.created_at));
     const foreign = filteredServers.filter((s) => isForeignServer(s.country));
@@ -447,7 +461,7 @@ export default function HomePage() {
             title="เลือกมุมมอง"
           >
             <option value="list">มุมมองปกติ</option>
-            <option value="rows">เรียงแนวนอน (Netflix)</option>
+            <option value="rows">เรียงแนวนอนแยกหมวด</option>
           </select>
         </div>
 
@@ -496,13 +510,13 @@ export default function HomePage() {
         {loading ? (
           <div className="text-center py-20 text-zinc-400">กำลังดึงรายชื่อเซิร์ฟ...</div>
         ) : viewMode === 'rows' ? (
-          netflixRows.length === 0 ? (
+          rowGroups.length === 0 ? (
             <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-8 text-center text-zinc-400 text-sm">
               ยังไม่มีเซิร์ฟเวอร์ที่ตรงกับตัวกรอง
             </div>
           ) : (
             <div className="space-y-8">
-              {netflixRows.map((row) => (
+              {rowGroups.map((row) => (
                 <ScrollRow key={row.title} title={row.title}>
                   {row.items.map((srv) => (
                     <RowCard key={srv.id} srv={srv} giftCount={giftCounts[srv.id] ?? 0} />
@@ -1048,7 +1062,7 @@ export default function HomePage() {
   );
 }
 
-// ---------- Netflix-style row components ----------
+// ---------- Horizontal rows view components ----------
 
 function ScrollRow({ title, children }: { title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

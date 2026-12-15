@@ -46,3 +46,12 @@ export function verifySecret(secret: unknown): boolean {
 export function sessionToken(): string | null {
   return expectedToken();
 }
+
+// ใช้ใน Server Component — เทียบ cookie token โดยตรง
+export function isAdminToken(token: string | null | undefined): boolean {
+  const expected = expectedToken();
+  if (!expected || !token) return false;
+  const a = Buffer.from(token);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

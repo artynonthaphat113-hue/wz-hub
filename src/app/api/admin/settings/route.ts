@@ -9,6 +9,7 @@ const ALLOWED_KEYS = new Set([
   'upcoming_message',
   'maintenance_enabled',
   'maintenance_message',
+  'maintenance_admin_preview',
 ]);
 
 function unauthorized() {

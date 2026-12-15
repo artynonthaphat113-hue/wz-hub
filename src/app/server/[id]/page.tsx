@@ -15,6 +15,8 @@ import { VoteButtons } from './vote-buttons';
 import { ReportButton } from './report-button';
 import SafeImage from '@/components/SafeImage';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { ADMIN_COOKIE, isAdminToken } from '@/lib/admin-auth';
 
 interface Server {
   id: string;
@@ -143,7 +145,19 @@ async function ServerContent({
     const r = row as { key?: string; value?: string };
     if (r.key) settingsMap[r.key] = r.value ?? '';
   }
-  if (['1', 'true'].includes(String(settingsMap.maintenance_enabled ?? '').toLowerCase())) {
+  const maintOn = ['1', 'true'].includes(
+    String(settingsMap.maintenance_enabled ?? '').toLowerCase()
+  );
+  const maintPreviewOn = ['1', 'true'].includes(
+    String(settingsMap.maintenance_admin_preview ?? '').toLowerCase()
+  );
+  // แอดมินที่ล็อกอิน + เปิดโหมดดูตัวอย่าง → เห็นหน้าเว็บปกติ
+  let adminPreview = false;
+  if (maintOn && maintPreviewOn) {
+    const store = await cookies();
+    adminPreview = isAdminToken(store.get(ADMIN_COOKIE)?.value);
+  }
+  if (maintOn && !adminPreview) {
     return (
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-10 text-center space-y-3">
         <Shield className="w-10 h-10 text-red-500 mx-auto" />
