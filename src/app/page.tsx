@@ -14,6 +14,7 @@ import {
   X,
   Server as ServerIcon,
   ShieldCheck,
+  Eye,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SafeImage from '@/components/SafeImage';
@@ -57,6 +58,7 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
+  const [pageViews, setPageViews] = useState<number | null>(null);
 
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -73,7 +75,35 @@ export default function HomePage() {
 
   useEffect(() => {
     void fetchServers();
+    void trackVisit();
   }, []);
+
+  // นับผู้เข้าชม 1 ครั้งต่อ session (sessionStorage) + rate limit ฝั่ง API กันสปิ้นรีเฟรช
+  async function trackVisit() {
+    try {
+      const counted = sessionStorage.getItem('wzlist_view_counted') === '1';
+      if (counted) {
+        const res = await fetch('/api/views');
+        const data = await res.json().catch(() => ({}));
+        if (typeof data?.views === 'number') setPageViews(data.views);
+        return;
+      }
+
+      const res = await fetch('/api/views', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data?.views === 'number') {
+        setPageViews(data.views);
+        sessionStorage.setItem('wzlist_view_counted', '1');
+      } else if (res.status === 429) {
+        // โดน rate limit (เช่น refresh ถี่) — ดึงยอดอย่างเดียวไม่บวกซ้ำ
+        const getRes = await fetch('/api/views');
+        const getData = await getRes.json().catch(() => ({}));
+        if (typeof getData?.views === 'number') setPageViews(getData.views);
+      }
+    } catch {
+      // ไม่กระทบการใช้งานถ้านับยอดไม่สำเร็จ
+    }
+  }
 
   async function fetchServers() {
     setLoading(true);
@@ -240,6 +270,13 @@ export default function HomePage() {
           <span className="flex items-center gap-1.5">
             <ServerIcon className="w-3.5 h-3.5 text-zinc-400" />
             เซิร์ฟเวอร์ทั้งหมด <span className="text-white font-bold">{servers.length}</span> เซิร์ฟ
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Eye className="w-3.5 h-3.5 text-sky-400" />
+            ผู้เข้าชมเว็บไซต์{' '}
+            <span className="text-white font-bold">
+              {pageViews === null ? '—' : `${pageViews.toLocaleString()} ครั้ง`}
+            </span>
           </span>
         </div>
 

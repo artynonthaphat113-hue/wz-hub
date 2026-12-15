@@ -61,6 +61,7 @@ interface Stats {
   official: number;
   totalVotes: number;
   totalCodes: number;
+  pageViews: number;
 }
 
 const emptyServerForm = {
@@ -129,6 +130,8 @@ export default function AdminClient() {
   const [codeSearch, setCodeSearch] = useState('');
   const [codeServerFilter, setCodeServerFilter] = useState('');
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [viewsInput, setViewsInput] = useState('');
+  const [viewsBusy, setViewsBusy] = useState(false);
 
   const checkSession = useCallback(async () => {
     const { ok, data } = await api('/api/admin/session');
@@ -144,7 +147,10 @@ export default function AdminClient() {
     ]);
     if (sRes.ok) setServers(sRes.data.servers ?? []);
     if (gRes.ok) setCodes(gRes.data.codes ?? []);
-    if (stRes.ok) setStats(stRes.data);
+    if (stRes.ok) {
+      setStats(stRes.data);
+      setViewsInput(String(stRes.data?.pageViews ?? 0));
+    }
     setLoading(false);
   }, []);
 
@@ -362,6 +368,23 @@ export default function AdminClient() {
     }
   }
 
+  async function savePageViews(e: React.FormEvent) {
+    e.preventDefault();
+    setViewsBusy(true);
+    setMsg('');
+    const { ok, data } = await api('/api/admin/views', {
+      method: 'POST',
+      body: JSON.stringify({ page_views: Number(viewsInput) || 0 }),
+    });
+    setViewsBusy(false);
+    if (ok) {
+      setMsg(`ตั้งค่าผู้เข้าชมเป็น ${Number(data?.views ?? viewsInput).toLocaleString()} แล้ว`);
+      await loadAll();
+    } else {
+      setMsg(data?.error || 'บันทึกไม่สำเร็จ');
+    }
+  }
+
   async function confirmDeleteCode() {
     if (!deleteCodeTarget) return;
     const { ok } = await api('/api/admin/gift-codes', {
@@ -441,6 +464,7 @@ export default function AdminClient() {
     { label: 'Official', value: stats?.official ?? '—', icon: Shield, color: 'text-blue-400' },
     { label: 'โหวตรวม', value: (stats?.totalVotes ?? 0).toLocaleString(), icon: ThumbsUp, color: 'text-amber-400' },
     { label: 'Gift Codes', value: stats?.totalCodes ?? '—', icon: Gift, color: 'text-emerald-400' },
+    { label: 'ผู้เข้าชม', value: (stats?.pageViews ?? 0).toLocaleString(), icon: Eye, color: 'text-sky-400' },
   ];
 
   return (
@@ -474,7 +498,7 @@ export default function AdminClient() {
         )}
 
         {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           {statCards.map((c) => (
             <div
               key={c.label}
@@ -488,6 +512,34 @@ export default function AdminClient() {
             </div>
           ))}
         </div>
+
+        {/* ตั้งค่าตัวเลขผู้เข้าชมเริ่มต้น */}
+        <form
+          onSubmit={savePageViews}
+          className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3"
+        >
+          <span className="text-xs text-zinc-400">
+            ตั้งค่าตัวเลขผู้เข้าชมเริ่มต้น (page_views)
+          </span>
+          <input
+            type="number"
+            min={0}
+            value={viewsInput}
+            onChange={(e) => setViewsInput(e.target.value)}
+            className={`${inputCls} w-36`}
+          />
+          <button
+            type="submit"
+            disabled={viewsBusy}
+            className="bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-bold px-4 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+          >
+            {viewsBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            บันทึก
+          </button>
+          <span className="text-[11px] text-zinc-500">
+            ใช้เมื่อต้องการปรับฐานตัวเลข เช่น เริ่มนับใหม่หรือใส่ยอดย้อนหลัง
+          </span>
+        </form>
 
         {/* ===== Servers ===== */}
         <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">

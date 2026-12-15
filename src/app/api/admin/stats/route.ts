@@ -9,12 +9,13 @@ export async function GET(request: Request) {
 
   const countOpts = { count: 'exact' as const, head: true };
 
-  const [total, pinned, official, votesRes, codesRes] = await Promise.all([
+  const [total, pinned, official, votesRes, codesRes, viewsRes] = await Promise.all([
     supabaseAdmin.from('servers').select('*', countOpts),
     supabaseAdmin.from('servers').select('*', { ...countOpts, count: 'exact' }).eq('is_pinned', true),
     supabaseAdmin.from('servers').select('*', countOpts).eq('is_official', true),
     supabaseAdmin.from('servers').select('votes'),
     supabaseAdmin.from('gift_codes').select('*', countOpts),
+    supabaseAdmin.from('site_stats').select('page_views').eq('id', 'main').maybeSingle(),
   ]);
 
   const totalVotes = (votesRes.data ?? []).reduce(
@@ -28,5 +29,6 @@ export async function GET(request: Request) {
     official: official.count ?? 0,
     totalVotes,
     totalCodes: codesRes.count ?? 0,
+    pageViews: Number(viewsRes.data?.page_views ?? 0),
   });
 }
