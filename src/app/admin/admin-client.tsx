@@ -19,6 +19,7 @@ import {
   EyeOff,
   Loader2,
   Flag,
+  Sparkles,
 } from 'lucide-react';
 
 interface ServerRow {
@@ -143,6 +144,14 @@ export default function AdminClient() {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [viewsInput, setViewsInput] = useState('');
   const [viewsBusy, setViewsBusy] = useState(false);
+  const [upcoming, setUpcoming] = useState({
+    enabled: false,
+    count: '0',
+    genres: '',
+    message: '',
+  });
+  const [upcomingBusy, setUpcomingBusy] = useState(false);
+  const [upcomingSaved, setUpcomingSaved] = useState(false);
 
   const checkSession = useCallback(async () => {
     const { ok, data } = await api('/api/admin/session');
@@ -151,12 +160,22 @@ export default function AdminClient() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [sRes, gRes, stRes, rRes] = await Promise.all([
+    const [sRes, gRes, stRes, rRes, setRes] = await Promise.all([
       api('/api/admin/servers'),
       api('/api/admin/gift-codes'),
       api('/api/admin/stats'),
       api('/api/admin/reports'),
+      api('/api/admin/settings'),
     ]);
+    if (setRes.ok) {
+      const s = setRes.data?.settings ?? {};
+      setUpcoming({
+        enabled: ['1', 'true'].includes(String(s.upcoming_enabled ?? '').toLowerCase()),
+        count: String(s.upcoming_count ?? '0'),
+        genres: String(s.upcoming_genres ?? ''),
+        message: String(s.upcoming_message ?? ''),
+      });
+    }
     if (sRes.ok) setServers(sRes.data.servers ?? []);
     if (gRes.ok) setCodes(gRes.data.codes ?? []);
     if (rRes.ok) setReports(rRes.data.reports ?? []);
@@ -398,6 +417,30 @@ export default function AdminClient() {
     }
   }
 
+  async function saveUpcoming(e: React.FormEvent) {
+    e.preventDefault();
+    setUpcomingBusy(true);
+    setUpcomingSaved(false);
+    setMsg('');
+    const { ok, data } = await api('/api/admin/settings', {
+      method: 'POST',
+      body: JSON.stringify({
+        upcoming_enabled: upcoming.enabled ? '1' : '0',
+        upcoming_count: upcoming.count,
+        upcoming_genres: upcoming.genres,
+        upcoming_message: upcoming.message,
+      }),
+    });
+    setUpcomingBusy(false);
+    if (ok) {
+      setUpcomingSaved(true);
+      setMsg('บันทึกการตั้งค่า teaser แล้ว');
+      setTimeout(() => setUpcomingSaved(false), 3000);
+    } else {
+      setMsg(data?.error || 'บันทึกไม่สำเร็จ');
+    }
+  }
+
   async function deleteReport(id: string) {
     const { ok } = await api('/api/admin/reports', {
       method: 'DELETE',
@@ -560,6 +603,78 @@ export default function AdminClient() {
           <span className="text-[11px] text-zinc-500">
             ใช้เมื่อต้องการปรับฐานตัวเลข เช่น เริ่มนับใหม่หรือใส่ยอดย้อนหลัง
           </span>
+        </form>
+
+        {/* ตั้งค่า Teaser "เซิร์ฟใหม่กำลังจะลง" */}
+        <form
+          onSubmit={saveUpcoming}
+          className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3"
+        >
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-400" /> กล่องแจ้งเตือน &quot;เซิร์ฟใหม่กำลังจะลง&quot;
+          </h2>
+
+          <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer w-fit">
+            <input
+              type="checkbox"
+              checked={upcoming.enabled}
+              onChange={(e) => setUpcoming({ ...upcoming, enabled: e.target.checked })}
+              className="accent-amber-500"
+            />
+            แสดงกล่องแจ้งเตือนบนหน้าแรก
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>จำนวนเซิร์ฟที่กำลังจะลง</label>
+              <input
+                type="number"
+                min={0}
+                max={99}
+                className={inputCls}
+                value={upcoming.count}
+                onChange={(e) => setUpcoming({ ...upcoming, count: e.target.value })}
+                placeholder="เช่น 2"
+              />
+            </div>
+            <div>
+              <label className={labelCls}>แนวเซิร์ฟ (คั่นด้วย , )</label>
+              <input
+                className={inputCls}
+                value={upcoming.genres}
+                onChange={(e) => setUpcoming({ ...upcoming, genres: e.target.value })}
+                placeholder="เช่น เกราะเหล็ก, MK, ลุกหมอบไว"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>ข้อความประกาศ (เว้นว่าง = ใช้ข้อความอัตโนมัติ)</label>
+            <textarea
+              rows={2}
+              maxLength={500}
+              className={inputCls}
+              value={upcoming.message}
+              onChange={(e) => setUpcoming({ ...upcoming, message: e.target.value })}
+              placeholder="เช่น เซิร์ฟใหม่สายปืนโหดกำลังจะมา พบกันเร็วๆ นี้!"
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={upcomingBusy}
+              className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 text-sm font-bold px-5 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+            >
+              {upcomingBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+              บันทึกการตั้งค่า
+            </button>
+            {upcomingSaved && (
+              <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                <Check className="w-3.5 h-3.5" /> บันทึกสำเร็จ
+              </span>
+            )}
+          </div>
         </form>
 
         {/* ===== Servers ===== */}
