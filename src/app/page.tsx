@@ -548,7 +548,7 @@ export default function HomePage() {
           }}
         >
           <div
-            className="bg-gradient-to-br from-zinc-900 to-amber-950/40 border border-amber-500/50 rounded-2xl w-full max-w-sm p-6 relative shadow-2xl shadow-amber-500/10"
+            className="bg-gradient-to-br from-zinc-900 to-amber-950/40 border border-amber-500/50 rounded-2xl w-full max-w-md p-7 relative shadow-2xl shadow-amber-500/10"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -557,22 +557,22 @@ export default function HomePage() {
                 setTeaserOpen(false);
                 setTeaserMinimized(true);
               }}
-              className="text-zinc-500 hover:text-white absolute top-4 right-4 cursor-pointer"
+              className="text-zinc-500 hover:text-white absolute top-5 right-5 cursor-pointer"
               title="ปิด"
             >
-              <X className="w-5 h-5" />
+              <X className="w-6 h-6" />
             </button>
 
-            <div className="flex items-center gap-2.5 mb-3">
-              <div className="bg-amber-500 p-2 rounded-lg">
-                <Sparkles className="w-5 h-5 text-zinc-950" />
+            <div className="flex items-center gap-3 mb-4">
+              <div className="bg-amber-500 p-2.5 rounded-xl">
+                <Sparkles className="w-6 h-6 text-zinc-950" />
               </div>
-              <h3 className="text-lg font-extrabold text-amber-300">
+              <h3 className="text-xl font-extrabold text-amber-300">
                 เซิร์ฟใหม่กำลังจะลง!
               </h3>
             </div>
 
-            <p className="text-sm text-zinc-200 leading-relaxed">
+            <p className="text-[15px] text-zinc-200 leading-relaxed">
               {upcomingMessage ||
                 'เตรียมตัวพบกับเซิร์ฟเวอร์ WarZ ใหม่ล่าสุดจาก WZLIST.TH เร็วๆ นี้'}
             </p>
@@ -583,23 +583,23 @@ export default function HomePage() {
                 src={upcomingImage}
                 alt="เซิร์ฟใหม่กำลังจะลง"
                 onError={() => setTeaserImgError(true)}
-                className="mt-3 w-full h-40 object-cover rounded-xl border border-amber-500/30 bg-zinc-800"
+                className="mt-4 w-full h-48 object-cover rounded-xl border border-amber-500/30 bg-zinc-800"
               />
             )}
 
             {upcomingCount > 0 && (
-              <div className="mt-3 bg-amber-500/10 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm">
+              <div className="mt-4 bg-amber-500/10 border border-amber-500/40 rounded-xl px-4 py-3 text-base">
                 <span className="text-amber-200 font-bold">{upcomingCount}</span>
                 <span className="text-zinc-300"> เซิร์ฟเวอร์กำลังจะเปิดให้เล่น</span>
               </div>
             )}
 
             {upcomingGenres.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-3">
+              <div className="flex flex-wrap gap-2 mt-4">
                 {upcomingGenres.map((g) => (
                   <span
                     key={g}
-                    className="bg-amber-500/15 border border-amber-500/40 text-amber-200 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    className="bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-semibold px-2.5 py-1 rounded-full"
                   >
                     {g}
                   </span>
@@ -607,7 +607,7 @@ export default function HomePage() {
               </div>
             )}
 
-            <p className="text-[11px] text-zinc-500 mt-4">
+            <p className="text-xs text-zinc-500 mt-4">
               ติดตามข่าวสารและรอการอัปเดตได้ที่เพจ WZLIST.TH
             </p>
 
@@ -617,7 +617,7 @@ export default function HomePage() {
                 setTeaserOpen(false);
                 setTeaserMinimized(true);
               }}
-              className="mt-4 w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-bold py-2.5 rounded-xl transition cursor-pointer"
+              className="mt-5 w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 text-base font-bold py-3 rounded-xl transition cursor-pointer"
             >
               รับทราบ
             </button>
@@ -633,10 +633,10 @@ export default function HomePage() {
             setTeaserOpen(true);
             setTeaserMinimized(false);
           }}
-          className="fixed bottom-4 left-4 z-40 flex items-center gap-2 bg-zinc-900/95 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3.5 py-2.5 shadow-lg shadow-amber-500/10 transition cursor-pointer max-w-[240px]"
+          className="fixed bottom-4 left-4 z-40 flex items-center gap-2.5 bg-zinc-900/95 border border-amber-500/50 hover:border-amber-400 rounded-xl px-4 py-3 shadow-lg shadow-amber-500/10 transition cursor-pointer max-w-[270px]"
         >
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-          <span className="text-xs text-amber-200 font-semibold text-left leading-tight">
+          <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
+          <span className="text-sm text-amber-200 font-semibold text-left leading-tight">
             เซิร์ฟใหม่กำลังจะลง!
             {upcomingCount > 0 ? ` (${upcomingCount} เซิร์ฟ)` : ''}
           </span>
