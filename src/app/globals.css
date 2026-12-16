@@ -90,3 +90,23 @@ body {
   animation-duration: 42s;
   animation-delay: -12s;
 }
+
+/* ---------- Electric Bolt custom cursor (desktop / fine pointer only) ---------- */
+/* ใช้ CSS ล้วน — ไม่มี JS ตามเมาส์ จึงลื่นไหลและปิดเองบนจอสัมผัส/มือถือ */
+@media (hover: hover) and (pointer: fine) {
+  html[data-cursor='bolt-cyan'] body {
+    cursor: url('/cursors/bolt-cyan.png') 3 3, auto;
+  }
+
+  html[data-cursor='bolt-cyan'] body :where(a, button, select, label, summary, [role='button'], .cursor-pointer) {
+    cursor: url('/cursors/bolt-cyan-pointer.png') 3 3, pointer;
+  }
+
+  html[data-cursor='bolt-violet'] body {
+    cursor: url('/cursors/bolt-violet.png') 3 3, auto;
+  }
+
+  html[data-cursor='bolt-violet'] body :where(a, button, select, label, summary, [role='button'], .cursor-pointer) {
+    cursor: url('/cursors/bolt-violet-pointer.png') 3 3, pointer;
+  }
+}

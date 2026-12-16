@@ -1,89 +1,40 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Flame,
-  Shield,
-  Pin,
-  Users,
-  ThumbsUp,
-  Search,
-  Sparkles,
-  MessageCircle,
-  X,
-  Server as ServerIcon,
-  ShieldCheck,
   Eye,
-  Gift,
+  Flame,
   Globe,
+  MessageCircle,
+  Pin,
+  Search,
+  Server as ServerIcon,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  ThumbsUp,
   Wrench,
-  ChevronLeft,
-  ChevronRight,
+  X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import SafeImage from '@/components/SafeImage';
-
-const PAGE_URL = 'https://www.facebook.com/profile.php?id=61597730903886';
-const MESSENGER_URL = 'https://m.me/61597730903886';
-
-interface Server {
-  id: string;
-  name: string;
-  genre: string;
-  is_official: boolean;
-  is_pinned: boolean;
-  pin_order: number;
-  is_online: boolean;
-  online_players?: string | number | null;
-  show_players?: boolean;
-  votes: number;
-  description: string;
-  is_verified?: boolean;
-  request_ref?: string | null;
-  created_at?: string | null;
-  country?: string | null;
-  file_status?: string | null;
-  banner_url?: string | null;
-  download_url?: string | null;
-  website_url?: string | null;
-  facebook_page_url?: string | null;
-  facebook_group_url?: string | null;
-}
-
-const GENRES = ['ทั้งหมด', 'MK', 'เกราะเหล็ก', 'อาฟเตอร์ไลฟ์', 'แฟนตาซี', 'อื่นๆ'];
-// หมวดหลัก — แท็บ "อื่นๆ" จะแสดงทุกเซิร์ฟ์ที่ genre ไม่ตรงกับหมวดเหล่านี้
-const MAIN_GENRES = GENRES.filter((g) => g !== 'ทั้งหมด' && g !== 'อื่นๆ');
-
-function normGenre(g?: string | null) {
-  return (g ?? '').trim().toLowerCase();
-}
-const MAIN_GENRES_NORM = MAIN_GENRES.map(normGenre);
-
-// เซิร์ฟเวอร์ "ใหม่" = สร้างภายใน 7 วันล่าสุด
-const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-function isNewServer(createdAt?: string | null): boolean {
-  if (!createdAt) return false;
-  const t = new Date(createdAt).getTime();
-  return Number.isFinite(t) && Date.now() - t < NEW_WINDOW_MS && Date.now() - t >= 0;
-}
-
-// เซิร์ฟต่างประเทศ = มี country และไม่ใช่ค่าไทย
-const THAI_COUNTRY_VALUES = new Set(['', 'ไทย', 'th', 'thailand', 'country']);
-function isForeignServer(country?: string | null): boolean {
-  const c = (country ?? '').trim().toLowerCase();
-  return c !== '' && !THAI_COUNTRY_VALUES.has(c);
-}
-function foreignLabel(country?: string | null): string {
-  return (country ?? '').trim() || 'ต่างประเทศ';
-}
-
-// แสดงจำนวนผู้เล่นเฉพาะเมื่อเปิด show_players และค่าไม่ว่าง/ไม่ใช่ "0"
-function hasVisiblePlayers(srv: { show_players?: boolean; online_players?: string | number | null }) {
-  if (srv.show_players === false) return false;
-  const v = String(srv.online_players ?? '').trim();
-  return v !== '' && v !== '0';
-}
+import {
+  GENRES,
+  MAIN_GENRES,
+  MAIN_GENRES_NORM,
+  MESSENGER_URL,
+  PAGE_URL,
+  isForeignServer,
+  isNewServer,
+  normGenre,
+  type Server,
+} from '@/lib/site';
+import PromoteModal from '@/components/PromoteModal';
+import {
+  PinnedServerCard,
+  RowCard,
+  ScrollRow,
+  ServerListRow,
+} from '@/components/ServerCards';
 
 export default function HomePage() {
   const [servers, setServers] = useState<Server[]>([]);
@@ -104,28 +55,10 @@ export default function HomePage() {
     message: '',
   });
   const [viewMode, setViewMode] = useState<'list' | 'rows'>('list');
-
   const [showPromoteModal, setShowPromoteModal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formMsg, setFormMsg] = useState('');
-  const [name, setName] = useState('');
-  const [genre, setGenre] = useState('MK');
-  const [description, setDescription] = useState('');
-  const [bannerUrl, setBannerUrl] = useState('');
-  const [pageUrl, setPageUrl] = useState('');
-  const [groupUrl, setGroupUrl] = useState('');
-  const [downloadUrl, setDownloadUrl] = useState('');
-  const [country, setCountry] = useState('');
-  const [submitResult, setSubmitResult] = useState<{ name: string; genre: string; requestRef: string } | null>(null);
-  const [copiedMsg, setCopiedMsg] = useState(false);
 
-  useEffect(() => {
-    void fetchServers();
-    void trackVisit();
-  }, []);
-
-  // นับผู้เข้าชม 1 ครั้งต่อ session (sessionStorage) + rate limit ฝั่ง API กันสปิ้นรีเฟรช
-  async function trackVisit() {
+  // นับผู้เข้าชม 1 ครั้งต่อ session (sessionStorage) + rate limit ฝั่ง API กันสปินรีเฟรช
+  const trackVisit = useCallback(async () => {
     try {
       const counted = sessionStorage.getItem('wzlist_view_counted') === '1';
       if (counted) {
@@ -149,9 +82,9 @@ export default function HomePage() {
     } catch {
       // ไม่กระทบการใช้งานถ้านับยอดไม่สำเร็จ
     }
-  }
+  }, []);
 
-  async function fetchServers() {
+  const fetchServers = useCallback(async () => {
     setLoading(true);
     setFetchError('');
     try {
@@ -167,7 +100,7 @@ export default function HomePage() {
         setFetchError(`ดึงข้อมูลเซิร์ฟไม่สำเร็จ: ${error.message}`);
       } else {
         // ซ่อนเซิร์ฟเวอร์ที่รอแอดมินยืนยันตัวตน (is_verified === false)
-        const rows = Array.isArray(data) ? data : [];
+        const rows = Array.isArray(data) ? (data as Server[]) : [];
         setServers(rows.filter((s) => s.is_verified !== false));
       }
 
@@ -225,84 +158,61 @@ export default function HomePage() {
         .split(',')
         .some((g) => g.trim());
       const hasMsg = String(settings.upcoming_message ?? '').trim() !== '';
-      if (en && (cnt > 0 || hasGenres || hasMsg || String(settings.upcoming_image ?? '').trim() !== '')) {
+      if (
+        en &&
+        (cnt > 0 || hasGenres || hasMsg || String(settings.upcoming_image ?? '').trim() !== '')
+      ) {
         setTeaserOpen(true);
         setTeaserMinimized(false);
       }
     } catch (err) {
       setServers([]);
       setFetchError(
-        err instanceof Error ? `เกิดข้อผิดพลาด: ${err.message}` : 'เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล'
+        err instanceof Error
+          ? `เกิดข้อผิดพลาด: ${err.message}`
+          : 'เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล'
       );
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  async function handleAddServer(e: React.FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
+  useEffect(() => {
+    // หน่วง 0ms หลีกเลี่ยง cascading setState ระหว่าง mount effect
+    const timer = setTimeout(() => {
+      void fetchServers();
+      void trackVisit();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchServers, trackVisit]);
 
-    setSubmitting(true);
-    setFormMsg('');
-    try {
-      const res = await fetch('/api/servers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim(),
-          genre,
-          description: description.trim(),
-          banner_url: bannerUrl.trim() || undefined,
-          facebook_page_url: pageUrl.trim() || undefined,
-          facebook_group_url: groupUrl.trim() || undefined,
-          download_url: downloadUrl.trim() || undefined,
-          country: country.trim() || undefined,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setFormMsg(data?.error || 'ลงเซิร์ฟไม่สำเร็จ ลองใหม่อีกครั้ง');
-      } else {
-        setName('');
-        setDescription('');
-        setBannerUrl('');
-        setPageUrl('');
-        setGroupUrl('');
-        setDownloadUrl('');
-        setCountry('');
-        setCopiedMsg(false);
-        setSubmitResult({
-          name: name.trim(),
-          genre,
-          requestRef: typeof data?.requestRef === 'string' ? data.requestRef : '',
-        });
+  const filteredServers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return servers.filter((srv) => {
+      const g = normGenre(srv.genre);
+      let matchGenre = true;
+      if (selectedGenre === 'อื่นๆ') {
+        // แสดงทุก genre ที่ไม่ใช่หมวดหลัก (รวม "อื่นๆ", "ลุกหมอบไว", "เซิร์ฟแท้", ค่าว่าง ฯลฯ)
+        matchGenre = !MAIN_GENRES_NORM.includes(g);
+      } else if (selectedGenre !== 'ทั้งหมด') {
+        matchGenre = g === normGenre(selectedGenre);
       }
-    } catch {
-      setFormMsg('เกิดข้อผิดพลาด ลองใหม่อีกครั้ง');
-    } finally {
-      setSubmitting(false);
-    }
-  }
+      const matchName = (srv.name ?? '').toLowerCase().includes(q);
+      const matchNew = !showNewOnly || isNewServer(srv.created_at);
+      const matchForeign = !foreignOnly || isForeignServer(srv.country);
+      return matchGenre && matchName && matchNew && matchForeign;
+    });
+  }, [servers, selectedGenre, searchQuery, showNewOnly, foreignOnly]);
 
-  const filteredServers = servers.filter((srv) => {
-    const g = normGenre(srv.genre);
-    let matchGenre = true;
-    if (selectedGenre === 'อื่นๆ') {
-      // แสดงทุก genre ที่ไม่ใช่หมวดหลัก (รวม "อื่นๆ", "ลุกหมอบไว", "เซิร์ฟแท้", ค่าว่าง ฯลฯ)
-      matchGenre = !MAIN_GENRES_NORM.includes(g);
-    } else if (selectedGenre !== 'ทั้งหมด') {
-      matchGenre = g === normGenre(selectedGenre);
-    }
-    const matchName = (srv.name ?? '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchNew = !showNewOnly || isNewServer(srv.created_at);
-    const matchForeign = !foreignOnly || isForeignServer(srv.country);
-    return matchGenre && matchName && matchNew && matchForeign;
-  });
+  const pinnedServers = useMemo(
+    () => filteredServers.filter((s) => Boolean(s.is_pinned)),
+    [filteredServers]
+  );
 
-  const pinnedServers = filteredServers.filter((s) => Boolean(s.is_pinned));
-  const regularServers = filteredServers.filter((s) => !s.is_pinned);
+  const regularServers = useMemo(
+    () => filteredServers.filter((s) => !s.is_pinned),
+    [filteredServers]
+  );
 
   // มุมมองแนวนอนแยกหมวด — จัดกลุ่มจากข้อมูลจริงที่มีอยู่
   const rowGroups = useMemo(() => {
@@ -323,12 +233,21 @@ export default function HomePage() {
     if (foreign.length > 0) rows.push({ title: 'เซิร์ฟเวอร์ต่างประเทศ', items: foreign });
     return rows;
   }, [filteredServers, pinnedServers]);
+
   // ยอดโหวตรวมทั้งเว็บ คำนวณจาก votes จริงทุกเซิร์ฟเวอร์ในฐานข้อมูล
-  const totalVotes = servers.reduce((sum, s) => sum + (Number(s.votes) || 0), 0);
+  const totalVotes = useMemo(
+    () => servers.reduce((sum, s) => sum + (Number(s.votes) || 0), 0),
+    [servers]
+  );
 
   // ตั้งค่า teaser "เซิร์ฟใหม่กำลังจะลง" จาก site_settings
-  const upcomingEnabled = ['1', 'true'].includes((siteSettings.upcoming_enabled ?? '').toLowerCase());
-  const upcomingCount = Math.max(0, Math.min(99, parseInt(siteSettings.upcoming_count ?? '', 10) || 0));
+  const upcomingEnabled = ['1', 'true'].includes(
+    (siteSettings.upcoming_enabled ?? '').toLowerCase()
+  );
+  const upcomingCount = Math.max(
+    0,
+    Math.min(99, parseInt(siteSettings.upcoming_count ?? '', 10) || 0)
+  );
   const upcomingGenres = (siteSettings.upcoming_genres ?? '')
     .split(',')
     .map((g) => g.trim())
@@ -338,7 +257,10 @@ export default function HomePage() {
   // teaserEnabled = แอดมินเปิดไว้และมีเนื้อหาให้แสดง
   const teaserEnabled =
     upcomingEnabled &&
-    (upcomingCount > 0 || upcomingGenres.length > 0 || upcomingMessage !== '' || upcomingImage !== '');
+    (upcomingCount > 0 ||
+      upcomingGenres.length > 0 ||
+      upcomingMessage !== '' ||
+      upcomingImage !== '');
 
   // Maintenance mode — ผู้ใช้งานทั่วไปเห็นหน้าแจ้งปิดปรับปรุง (หน้า /admin แยก route ใช้ได้ปกติ)
   if (maintenance.on) {
@@ -378,7 +300,9 @@ export default function HomePage() {
               <h1 className="text-xl font-extrabold tracking-wider text-white">
                 WZ<span className="text-red-500">LIST</span>.TH
               </h1>
-              <p className="text-xs text-zinc-400">รวมเซิร์ฟ WarZ ไทย แจกโค้ด หาง่ายจบในที่เดียว</p>
+              <p className="text-xs text-zinc-400">
+                รวมเซิร์ฟ WarZ ไทย แจกโค้ด หาง่ายจบในที่เดียว
+              </p>
             </div>
           </div>
 
@@ -406,11 +330,7 @@ export default function HomePage() {
 
             <button
               type="button"
-              onClick={() => {
-                setFormMsg('');
-                setSubmitResult(null);
-                setShowPromoteModal(true);
-              }}
+              onClick={() => setShowPromoteModal(true)}
               className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap cursor-pointer"
             >
               + ลงเซิร์ฟ
@@ -472,11 +392,13 @@ export default function HomePage() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mb-6 text-xs text-zinc-400">
           <span className="flex items-center gap-1.5">
             <ThumbsUp className="w-3.5 h-3.5 text-red-400" />
-            ยอดโหวตรวมทั้งเว็บ <span className="text-white font-bold">{totalVotes.toLocaleString()}</span> โหวต
+            ยอดโหวตรวมทั้งเว็บ{' '}
+            <span className="text-white font-bold">{totalVotes.toLocaleString()}</span> โหวต
           </span>
           <span className="flex items-center gap-1.5">
             <ServerIcon className="w-3.5 h-3.5 text-zinc-400" />
-            เซิร์ฟเวอร์ทั้งหมด <span className="text-white font-bold">{servers.length}</span> เซิร์ฟ
+            เซิร์ฟเวอร์ทั้งหมด <span className="text-white font-bold">{servers.length}</span>{' '}
+            เซิร์ฟ
           </span>
           <span className="flex items-center gap-1.5">
             <Eye className="w-3.5 h-3.5 text-sky-400" />
@@ -491,7 +413,9 @@ export default function HomePage() {
         <div className="mb-8 flex items-start gap-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-4 py-3">
           <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
           <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-            <strong className="text-emerald-300">เคยสงสัยไหมว่าทำไมบางเซิร์ฟถึงไม่มีชื่ออยู่ที่นี่?</strong>{' '}
+            <strong className="text-emerald-300">
+              เคยสงสัยไหมว่าทำไมบางเซิร์ฟถึงไม่มีชื่ออยู่ที่นี่?
+            </strong>{' '}
             — WZLIST.TH สนับสนุนเฉพาะเซิร์ฟเวอร์ที่ปลอดภัย ไร้ไวรัสและโทรจัน
             เพื่อปกป้องคอมพิวเตอร์ของคุณเท่านั้น
           </p>
@@ -549,90 +473,11 @@ export default function HomePage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {pinnedServers.map((srv) => (
-                    <Link
+                    <PinnedServerCard
                       key={srv.id}
-                      href={`/server/${srv.id}`}
-                      className="group block bg-zinc-900/95 border border-red-500/40 hover:border-red-400 rounded-xl overflow-hidden transition shadow-lg"
-                    >
-                      <div className="relative h-40 w-full bg-zinc-800 overflow-hidden">
-                        <SafeImage
-                          src={srv.banner_url || '/warzth_banner.jpg'}
-                          alt={srv.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        />
-
-                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                          <span className="bg-red-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded flex items-center gap-1">
-                            <Pin className="w-3 h-3" /> ปักหมุด
-                          </span>
-                          {srv.is_official && (
-                            <span className="bg-blue-600 text-white text-[11px] font-bold px-2 py-0.5 rounded">
-                              Official
-                            </span>
-                          )}
-                          {isNewServer(srv.created_at) && (
-                            <span className="bg-emerald-500 text-zinc-950 text-[11px] font-extrabold px-2 py-0.5 rounded">
-                              NEW
-                            </span>
-                          )}
-                          {isForeignServer(srv.country) && (
-                            <span className="bg-sky-500 text-zinc-950 text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
-                              <Globe className="w-3 h-3" /> {foreignLabel(srv.country)}
-                            </span>
-                          )}
-                          {srv.file_status === 'checked' ? (
-                            <span className="bg-emerald-600/90 text-white text-[11px] font-bold px-2 py-0.5 rounded">
-                              ตรวจไฟล์แล้ว
-                            </span>
-                          ) : (
-                            <span className="bg-amber-500/90 text-zinc-950 text-[11px] font-bold px-2 py-0.5 rounded">
-                              รอตรวจสอบ
-                            </span>
-                          )}
-                          <span className="bg-zinc-950/85 text-zinc-200 text-xs px-2 py-0.5 rounded">
-                            {srv.genre || 'อื่นๆ'}
-                          </span>
-                          {(giftCounts[srv.id] ?? 0) > 0 && (
-                            <span className="bg-emerald-600 text-white text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
-                              <Gift className="w-3 h-3" /> มีโค้ดแจก ({giftCounts[srv.id]})
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-zinc-950/85 px-2.5 py-1 rounded-full text-xs">
-                          <span
-                            className={`w-2 h-2 rounded-full ${
-                              srv.is_online ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'
-                            }`}
-                          />
-                          <span className={srv.is_online ? 'text-emerald-400' : 'text-red-400'}>
-                            {srv.is_online ? 'Online' : 'Offline'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="p-4">
-                        <h3 className="text-lg font-bold text-white">{srv.name}</h3>
-                        <p className="text-zinc-400 text-sm mt-1 line-clamp-2">{srv.description}</p>
-                        <div className="flex items-center justify-between mt-4 pt-3 border-t border-zinc-800 text-xs text-zinc-400">
-                          <div className="flex items-center gap-4">
-                            {hasVisiblePlayers(srv) && (
-                              <span className="flex items-center gap-1 text-zinc-300">
-                                <Users className="w-3.5 h-3.5 text-emerald-400" />
-                                {String(srv.online_players)} คนเล่น
-                              </span>
-                            )}
-                            <span className="flex items-center gap-1 text-zinc-300">
-                              <ThumbsUp className="w-3.5 h-3.5 text-red-400" />
-                              {(srv.votes ?? 0).toLocaleString()} โหวต
-                            </span>
-                          </div>
-                          <span className="text-red-400 font-semibold flex items-center gap-1">
-                            <Sparkles className="w-3.5 h-3.5" /> รับโค้ด / เข้าดู →
-                          </span>
-                        </div>
-                      </div>
-                    </Link>
+                      srv={srv}
+                      giftCount={giftCounts[srv.id] ?? 0}
+                    />
                   ))}
                 </div>
               </section>
@@ -655,66 +500,12 @@ export default function HomePage() {
               ) : (
                 <div className="space-y-3">
                   {regularServers.map((srv, index) => (
-                    <Link
+                    <ServerListRow
                       key={srv.id}
-                      href={`/server/${srv.id}`}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-900/95 hover:bg-zinc-800/80 border border-zinc-800 rounded-xl p-4 transition"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center font-bold text-zinc-400 text-sm shrink-0">
-                          #{index + 1}
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-bold text-white">{srv.name}</h3>
-                            <span className="bg-zinc-800 text-zinc-300 text-xs px-2 py-0.5 rounded">
-                              {srv.genre || 'อื่นๆ'}
-                            </span>
-                            {isNewServer(srv.created_at) && (
-                              <span className="bg-emerald-500 text-zinc-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
-                                NEW
-                              </span>
-                            )}
-                            {isForeignServer(srv.country) && (
-                              <span className="bg-sky-500/90 text-zinc-950 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                                <Globe className="w-2.5 h-2.5" /> {foreignLabel(srv.country)}
-                              </span>
-                            )}
-                            {srv.file_status === 'checked' ? (
-                              <span className="bg-emerald-600/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                                ตรวจไฟล์แล้ว
-                              </span>
-                            ) : (
-                              <span className="bg-amber-500/80 text-zinc-950 text-[10px] font-bold px-1.5 py-0.5 rounded">
-                                รอตรวจสอบ
-                              </span>
-                            )}
-                            {(giftCounts[srv.id] ?? 0) > 0 && (
-                              <span className="bg-emerald-600/90 text-white text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
-                                <Gift className="w-3 h-3" /> มีโค้ดแจก ({giftCounts[srv.id]})
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-zinc-400 text-xs mt-1 line-clamp-1">{srv.description}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-5 text-xs shrink-0">
-                        {hasVisiblePlayers(srv) && (
-                          <span className="flex items-center gap-1 text-zinc-300">
-                            <Users className="w-3.5 h-3.5 text-emerald-400" />
-                            {String(srv.online_players)}
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1 text-zinc-300">
-                          <ThumbsUp className="w-3.5 h-3.5 text-red-400" />
-                          {(srv.votes ?? 0).toLocaleString()}
-                        </span>
-                        <span className="bg-zinc-800 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg font-medium transition">
-                          รับโค้ด / ดูเซิร์ฟ
-                        </span>
-                      </div>
-                    </Link>
+                      srv={srv}
+                      index={index}
+                      giftCount={giftCounts[srv.id] ?? 0}
+                    />
                   ))}
                 </div>
               )}
@@ -725,7 +516,9 @@ export default function HomePage() {
 
       <footer className="border-t border-zinc-800/80 bg-zinc-900/80 backdrop-blur mt-12">
         <div className="max-w-6xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-400">
-          <div>WZLIST.TH — ลงเซิร์ฟฟรี หรือทักเพจเพื่อซื้อแพ็กเกจปักหมุดไว้บนสุด</div>
+          <div>
+            WZLIST.TH — ลงเซิร์ฟฟรี หรือทักเพจเพื่อซื้อแพ็กเกจปักหมุดไว้บนสุด
+          </div>
           <a
             href={PAGE_URL}
             target="_blank"
@@ -737,9 +530,9 @@ export default function HomePage() {
         </div>
         <div className="border-t border-zinc-800/60">
           <div className="max-w-6xl mx-auto px-4 py-4 text-[11px] sm:text-xs text-zinc-500 leading-relaxed">
-            <span className="text-zinc-300 font-semibold">จุดยืนของ WZLIST.TH:</span> โหลดเกมมาเล่น
-            ไม่ใช่โหลดของแถมมาลงเครื่อง — เรายืนหยัดคัดกรองและสนับสนุนเฉพาะเซิร์ฟเวอร์ WarZ
-            ที่ปลอดภัย ปลอดไวรัสและโทรจันแก่คอมพิวเตอร์ผู้เล่นเท่านั้น
+            <span className="text-zinc-300 font-semibold">จุดยืนของ WZLIST.TH:</span>{' '}
+            โหลดเกมมาเล่นไม่ใช่โหลดของแถมมาลงเครื่อง — เรายืนหยัดคัดกรองและสนับสนุนเฉพาะเซิร์ฟเวอร์
+            WarZ ที่ปลอดภัย ปลอดไวรัสและโทรจันแก่คอมพิวเตอร์ผู้เล่นเท่านั้น
             หากพบเซิร์ฟเวอร์ที่มีไฟล์ต้องสงสัย สามารถแจ้งทีมงานผ่านเพจได้ทันที
           </div>
         </div>
@@ -850,334 +643,7 @@ export default function HomePage() {
         </button>
       )}
 
-      {showPromoteModal && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md p-6 relative">
-            <button
-              type="button"
-              onClick={() => setShowPromoteModal(false)}
-              className="text-zinc-400 hover:text-white absolute top-4 right-4 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {submitResult ? (
-              <div className="space-y-4">
-                <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-xl p-4">
-                  <h3 className="text-base font-bold text-emerald-300 mb-1">ส่งคำขอลงเซิร์ฟเวอร์สำเร็จ!</h3>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    ระบบบันทึกคำขอของคุณไว้แล้ว ขั้นตอนถัดไปคือ<strong className="text-white">ยืนยันตัวตนกับเพจ</strong>{' '}
-                    เพื่อให้แอดมินตรวจสอบและอนุมัติเผยแพร่บนหน้าเว็บ
-                  </p>
-                </div>
-
-                <div className="bg-zinc-800/70 border border-zinc-700 rounded-xl p-3.5 text-xs space-y-1.5">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">ชื่อเซิร์ฟเวอร์</span>
-                    <span className="text-white font-semibold text-right">{submitResult.name}</span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">หมวดหมู่</span>
-                    <span className="text-white">{submitResult.genre}</span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">รหัสอ้างอิงคำขอ</span>
-                    <span className="text-red-400 font-mono font-bold">{submitResult.requestRef || '-'}</span>
-                  </div>
-                </div>
-
-                <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3.5 text-xs text-amber-200 leading-relaxed">
-                  <strong>หมายเหตุ:</strong> หลังส่งแล้ว<strong>ไม่สามารถแก้ไขข้อมูลเองผ่านหน้าเว็บได้</strong>
-                  หากต้องการแก้ไข ลิงก์ หรือขอปักหมุด/โปรโมท
-                  กรุณา<strong>ทักหาเพจ WZLIST.TH เท่านั้น</strong> พร้อมแจ้งรหัสอ้างอิงคำขอ
-                </div>
-
-                {submitResult.requestRef && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const msg = `สวัสดีครับ ผม/ดิฉันต้องการยืนยันตัวตนสำหรับคำขอลงเซิร์ฟเวอร์\nชื่อเซิร์ฟ: ${submitResult.name}\nหมวดหมู่: ${submitResult.genre}\nรหัสอ้างอิง: ${submitResult.requestRef}`;
-                      try {
-                        await navigator.clipboard.writeText(msg);
-                        setCopiedMsg(true);
-                        setTimeout(() => setCopiedMsg(false), 2000);
-                      } catch {
-                        /* clipboard อาจถูกปฏิเสธ */
-                      }
-                    }}
-                    className="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer"
-                  >
-                    {copiedMsg ? 'คัดลอกข้อความแล้ว ✓' : 'คัดลอกข้อความแจ้งยืนยันตัวตน'}
-                  </button>
-                )}
-
-                <a
-                  href={MESSENGER_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block w-full text-center bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold px-4 py-2.5 rounded-lg transition"
-                >
-                  ทักแชทเพจเพื่อยืนยันตัวตน →
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubmitResult(null);
-                    setShowPromoteModal(false);
-                  }}
-                  className="w-full text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                >
-                  ปิดหน้าต่าง
-                </button>
-              </div>
-            ) : (
-            <>
-            <h3 className="text-lg font-bold text-white mb-1">ลงเซิร์ฟเวอร์ฟรี</h3>
-            <p className="text-xs text-zinc-400 mb-4">
-              กรอกข้อมูลเซิร์ฟและลิงก์รูปหน้าปกได้เลย หลังส่งต้องยืนยันตัวตนกับเพจก่อนเผยแพร่
-              และไม่สามารถแก้ไขเองผ่านหน้าเว็บได้
-            </p>
-
-            <form onSubmit={handleAddServer} className="space-y-3.5 text-sm">
-              <div>
-                <label className="block text-zinc-300 mb-1">ชื่อเซิร์ฟเวอร์</label>
-                <input
-                  type="text"
-                  name="server-name"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="เช่น WZ SIAM CLASSIC"
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-300 mb-1">หมวดหมู่</label>
-                <select
-                  name="genre"
-                  value={genre}
-                  onChange={(e) => setGenre(e.target.value)}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                >
-                  {GENRES.filter((g) => g !== 'ทั้งหมด').map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-zinc-300 mb-1">ลิงก์รูปหน้าปกเซิร์ฟ (URL)</label>
-                <input
-                  type="url"
-                  name="banner-url"
-                  value={bannerUrl}
-                  onChange={(e) => setBannerUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-zinc-300 mb-1">ลิงก์เพจเซิร์ฟ</label>
-                  <input
-                    type="url"
-                    name="facebook-page-url"
-                    value={pageUrl}
-                    onChange={(e) => setPageUrl(e.target.value)}
-                    placeholder="https://facebook.com/..."
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-300 mb-1">ลิงก์กลุ่มเซิร์ฟ</label>
-                  <input
-                    type="url"
-                    name="facebook-group-url"
-                    value={groupUrl}
-                    onChange={(e) => setGroupUrl(e.target.value)}
-                    placeholder="https://facebook.com/groups/..."
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-300 mb-1">ลิงก์ดาวน์โหลด</label>
-                  <input
-                    type="url"
-                    name="download-url"
-                    value={downloadUrl}
-                    onChange={(e) => setDownloadUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-300 mb-1">ประเทศ/โซนเซิร์ฟเวอร์ (เว้นว่าง = ไทย)</label>
-                <input
-                  type="text"
-                  name="country"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  placeholder="เช่น เวียดนาม, ลาว, พม่า"
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-300 mb-1">รายละเอียดสั้นๆ</label>
-                <textarea
-                  name="description"
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="จุดเด่นเซิร์ฟ แนวเล่น ของแจก..."
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                />
-              </div>
-
-              <div className="bg-red-950/40 border border-red-500/40 rounded-xl p-3 text-xs text-red-200/90 leading-relaxed">
-                <strong className="text-red-300">ข้อกำหนด:</strong> ไม่ใช่ทุกเซิร์ฟจะได้ขึ้นหน้าเว็บนี้:
-                เราสนับสนุนเฉพาะเซิร์ฟเวอร์ที่ปลอดภัย ไม่มีไวรัสหรือโทรจันแอบแฝงในตัวเกม
-                หากตรวจพบจะถูกลบออกจากระบบทันที
-              </div>
-
-              {formMsg && <p className="text-xs text-red-400">{formMsg}</p>}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPromoteModal(false)}
-                  className="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50 cursor-pointer"
-                >
-                  {submitting ? 'กำลังส่ง...' : 'ส่งคำขอลงเซิร์ฟ'}
-                </button>
-              </div>
-            </form>
-            </>
-            )}
-          </div>
-        </div>
-      )}
+      {showPromoteModal && <PromoteModal onClose={() => setShowPromoteModal(false)} />}
     </div>
-  );
-}
-
-// ---------- Horizontal rows view components ----------
-
-function ScrollRow({ title, children }: { title: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const scroll = (dir: number) =>
-    ref.current?.scrollBy({ left: dir * 620, behavior: 'smooth' });
-
-  return (
-    <section>
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <Pin className="w-4 h-4 text-red-500" /> {title}
-        </h2>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => scroll(-1)}
-            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer"
-            title="เลื่อนซ้าย"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll(1)}
-            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer"
-            title="เลื่อนขวา"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-      <div
-        ref={ref}
-        className="flex gap-3 overflow-x-auto pb-2"
-        style={{ scrollbarWidth: 'thin' }}
-      >
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function RowCard({ srv, giftCount }: { srv: Server; giftCount: number }) {
-  return (
-    <Link
-      href={`/server/${srv.id}`}
-      className="group block w-60 shrink-0 bg-zinc-900/95 border border-zinc-800 hover:border-red-500/60 rounded-xl overflow-hidden transition"
-    >
-      <div className="relative h-32 w-full bg-zinc-800 overflow-hidden">
-        <SafeImage
-          src={srv.banner_url || '/warzth_banner.jpg'}
-          alt={srv.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-        />
-        <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1">
-          {isNewServer(srv.created_at) && (
-            <span className="bg-emerald-500 text-zinc-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
-              NEW
-            </span>
-          )}
-          {isForeignServer(srv.country) && (
-            <span className="bg-sky-500 text-zinc-950 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5">
-              <Globe className="w-2.5 h-2.5" /> {foreignLabel(srv.country)}
-            </span>
-          )}
-        </div>
-        <div className="absolute top-2 right-2 flex items-center gap-1 bg-zinc-950/85 px-2 py-0.5 rounded-full text-[10px]">
-          <span className={`w-1.5 h-1.5 rounded-full ${srv.is_online ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-          <span className={srv.is_online ? 'text-emerald-400' : 'text-red-400'}>
-            {srv.is_online ? 'Online' : 'Offline'}
-          </span>
-        </div>
-      </div>
-      <div className="p-3">
-        <h3 className="font-bold text-white text-sm truncate">{srv.name}</h3>
-        <p className="text-zinc-500 text-[11px] truncate mt-0.5">{srv.genre || 'อื่นๆ'}</p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-zinc-400">
-          {hasVisiblePlayers(srv) && (
-            <span className="flex items-center gap-1">
-              <Users className="w-3 h-3 text-emerald-400" />
-              {String(srv.online_players)}
-            </span>
-          )}
-          <span className="flex items-center gap-1">
-            <ThumbsUp className="w-3 h-3 text-red-400" />
-            {(srv.votes ?? 0).toLocaleString()}
-          </span>
-          {giftCount > 0 && (
-            <span className="flex items-center gap-1 text-emerald-400 font-semibold">
-              <Gift className="w-3 h-3" /> {giftCount} โค้ด
-            </span>
-          )}
-          <span
-            className={`flex items-center gap-1 font-semibold ${
-              srv.file_status === 'checked' ? 'text-emerald-400' : 'text-amber-400'
-            }`}
-          >
-            <ShieldCheck className="w-3 h-3" />
-            {srv.file_status === 'checked' ? 'ตรวจแล้ว' : 'รอตรวจ'}
-          </span>
-        </div>
-      </div>
-    </Link>
   );
 }

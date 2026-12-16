@@ -27,7 +27,8 @@ insert into public.site_settings (key, value) values
   ('upcoming_enabled', '0'),
   ('upcoming_count', '2'),
   ('upcoming_genres', 'เกราะเหล็ก, MK'),
-  ('upcoming_message', '')
+  ('upcoming_message', ''),
+  ('cursor_theme', 'default')
 on conflict (key) do nothing;
 
 -- 3) รับประกันคอลัมน์วันที่ใน servers (มีอยู่แล้วก็ไม่เป็นไร)

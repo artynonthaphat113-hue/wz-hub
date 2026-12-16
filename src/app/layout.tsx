@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Kanit } from 'next/font/google';
 import ParticleBackground from '@/components/ParticleBackground';
+import CursorThemeProvider from '@/components/CursorThemeProvider';
+import { CURSOR_BOOT_SCRIPT } from '@/lib/cursor-theme';
 import './globals.css';
 
 const kanit = Kanit({
@@ -21,9 +23,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={kanit.variable}>
+    <html lang="th" className={kanit.variable} suppressHydrationWarning>
       <body className="wz-bg-charcoal-smoke font-sans antialiased text-zinc-100">
+        <script dangerouslySetInnerHTML={{ __html: CURSOR_BOOT_SCRIPT }} />
         <ParticleBackground />
+        <CursorThemeProvider />
         {children}
       </body>
     </html>

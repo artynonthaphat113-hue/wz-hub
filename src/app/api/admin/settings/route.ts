@@ -11,7 +11,10 @@ const ALLOWED_KEYS = new Set([
   'maintenance_enabled',
   'maintenance_message',
   'maintenance_admin_preview',
+  'cursor_theme',
 ]);
+
+const CURSOR_THEMES = new Set(['default', 'bolt-cyan', 'bolt-violet']);
 
 function unauthorized() {
   return NextResponse.json({ error: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
@@ -54,6 +57,8 @@ export async function POST(request: Request) {
     } else if (key === 'upcoming_count') {
       const n = Math.max(0, Math.min(99, Math.trunc(Number(raw)) || 0));
       value = String(n);
+    } else if (key === 'cursor_theme') {
+      value = typeof raw === 'string' && CURSOR_THEMES.has(raw) ? raw : 'default';
     } else {
       value = typeof raw === 'string' ? raw.trim().slice(0, 500) : String(raw ?? '').slice(0, 500);
     }
