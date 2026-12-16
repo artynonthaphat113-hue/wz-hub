@@ -98,6 +98,7 @@ export default function HomePage() {
   const [foreignOnly, setForeignOnly] = useState(false);
   const [teaserOpen, setTeaserOpen] = useState(false);
   const [teaserMinimized, setTeaserMinimized] = useState(false);
+  const [teaserImgError, setTeaserImgError] = useState(false);
   const [maintenance, setMaintenance] = useState<{ on: boolean; message: string }>({
     on: false,
     message: '',
@@ -224,7 +225,7 @@ export default function HomePage() {
         .split(',')
         .some((g) => g.trim());
       const hasMsg = String(settings.upcoming_message ?? '').trim() !== '';
-      if (en && (cnt > 0 || hasGenres || hasMsg)) {
+      if (en && (cnt > 0 || hasGenres || hasMsg || String(settings.upcoming_image ?? '').trim() !== '')) {
         setTeaserOpen(true);
         setTeaserMinimized(false);
       }
@@ -333,9 +334,11 @@ export default function HomePage() {
     .map((g) => g.trim())
     .filter(Boolean);
   const upcomingMessage = (siteSettings.upcoming_message ?? '').trim();
+  const upcomingImage = (siteSettings.upcoming_image ?? '').trim();
   // teaserEnabled = แอดมินเปิดไว้และมีเนื้อหาให้แสดง
   const teaserEnabled =
-    upcomingEnabled && (upcomingCount > 0 || upcomingGenres.length > 0 || upcomingMessage !== '');
+    upcomingEnabled &&
+    (upcomingCount > 0 || upcomingGenres.length > 0 || upcomingMessage !== '' || upcomingImage !== '');
 
   // Maintenance mode — ผู้ใช้งานทั่วไปเห็นหน้าแจ้งปิดปรับปรุง (หน้า /admin แยก route ใช้ได้ปกติ)
   if (maintenance.on) {
@@ -780,6 +783,16 @@ export default function HomePage() {
               {upcomingMessage ||
                 'เตรียมตัวพบกับเซิร์ฟเวอร์ WarZ ใหม่ล่าสุดจาก WZLIST.TH เร็วๆ นี้'}
             </p>
+
+            {upcomingImage && !teaserImgError && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={upcomingImage}
+                alt="เซิร์ฟใหม่กำลังจะลง"
+                onError={() => setTeaserImgError(true)}
+                className="mt-3 w-full h-40 object-cover rounded-xl border border-amber-500/30 bg-zinc-800"
+              />
+            )}
 
             {upcomingCount > 0 && (
               <div className="mt-3 bg-amber-500/10 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm">

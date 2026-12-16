@@ -147,9 +147,11 @@ export default function AdminClient() {
     count: '0',
     genres: '',
     message: '',
+    image: '',
   });
   const [upcomingBusy, setUpcomingBusy] = useState(false);
   const [upcomingSaved, setUpcomingSaved] = useState(false);
+  const [upcomingImageBusy, setUpcomingImageBusy] = useState(false);
   const [bannerPreviewError, setBannerPreviewError] = useState(false);
   const [maintenance, setMaintenance] = useState({
     enabled: false,
@@ -192,6 +194,7 @@ export default function AdminClient() {
         count: String(s.upcoming_count ?? '0'),
         genres: String(s.upcoming_genres ?? ''),
         message: String(s.upcoming_message ?? ''),
+        image: String(s.upcoming_image ?? ''),
       });
       setMaintenance({
         enabled: ['1', 'true'].includes(String(s.maintenance_enabled ?? '').toLowerCase()),
@@ -454,6 +457,30 @@ export default function AdminClient() {
     }
   }
 
+  async function handleUpcomingImageUpload(file: File) {
+    setUpcomingImageBusy(true);
+    setMsg('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { 'x-admin-key': adminKeyRef.current },
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.url === 'string') {
+        setUpcoming((u) => ({ ...u, image: data.url }));
+      } else {
+        setMsg(data?.error || 'อัปโหลดรูปไม่สำเร็จ');
+      }
+    } catch {
+      setMsg('อัปโหลดรูปไม่สำเร็จ');
+    } finally {
+      setUpcomingImageBusy(false);
+    }
+  }
+
   async function saveUpcoming(e: React.FormEvent) {
     e.preventDefault();
     setUpcomingBusy(true);
@@ -466,6 +493,7 @@ export default function AdminClient() {
         upcoming_count: upcoming.count,
         upcoming_genres: upcoming.genres,
         upcoming_message: upcoming.message,
+        upcoming_image: upcoming.image,
       }),
     });
     setUpcomingBusy(false);
@@ -732,6 +760,55 @@ export default function AdminClient() {
               onChange={(e) => setUpcoming({ ...upcoming, message: e.target.value })}
               placeholder="เช่น เซิร์ฟใหม่สายปืนโหดกำลังจะมา พบกันเร็วๆ นี้!"
             />
+          </div>
+
+          <div>
+            <label className={labelCls}>รูปภาพในกล่องแจ้งเตือน (ไม่บังคับ)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                className={`${inputCls} flex-1 min-w-48`}
+                value={upcoming.image}
+                onChange={(e) => setUpcoming({ ...upcoming, image: e.target.value })}
+                placeholder="https://... หรือ /warzth_banner.jpg"
+              />
+              <label
+                className={`shrink-0 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 ${upcomingImageBusy ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}
+              >
+                {upcomingImageBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                อัปโหลดรูปภาพ
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleUpcomingImageUpload(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {upcoming.image && (
+                <button
+                  type="button"
+                  onClick={() => setUpcoming((u) => ({ ...u, image: '' }))}
+                  className="shrink-0 text-xs text-red-400 hover:text-red-300 font-semibold cursor-pointer"
+                >
+                  ลบรูป
+                </button>
+              )}
+            </div>
+            {upcoming.image && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={upcoming.image}
+                alt="teaser preview"
+                className="mt-2 h-20 w-36 object-cover rounded-lg border border-zinc-700 bg-zinc-800"
+              />
+            )}
           </div>
 
           <div className="flex items-center gap-3">
